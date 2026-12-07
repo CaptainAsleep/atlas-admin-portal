@@ -12,6 +12,7 @@ import PhotoReportsPage from "./PhotoReportsPage.jsx";
 import TradingCardsPage from "./TradingCardsPage.jsx";
 import SkinsPage from "./SkinsPage.jsx";
 import CustomPatchesPage from "./CustomPatchesPage.jsx";
+import BookingsPage from "./BookingsPage.jsx";
 import { useAdminData, summarize, FEE_MODEL_LABELS, setWelcomePackageSent, approveFieldClaim, rejectFieldClaim, getFieldNotes, addFieldNote, updateFieldInfo, grantPatchToPlayer, removePatchFromPlayer, updateOwnerFeeModel } from "./hooks/useAdminData";
 
 function money(cents) {
@@ -1308,6 +1309,13 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
                   </button>
                   <button
                     type="button"
+                    onClick={() => { window.location.hash = "bookings"; setNavMenuOpen(false); }}
+                    className="flex items-center gap-1.5 px-3 py-2 text-sm text-left hover:bg-cream"
+                  >
+                    Bookings (move a ticket)
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => { window.location.hash = "feedback"; setNavMenuOpen(false); }}
                     className="flex items-center gap-1.5 px-3 py-2 text-sm text-left hover:bg-cream"
                   >
@@ -1956,6 +1964,9 @@ function AdminShell({ email, onSignOut }) {
   }
   if (hash === "#skins") {
     return <SkinsPage onBack={() => { window.location.hash = ""; }} />;
+  }
+  if (hash === "#bookings") {
+    return <BookingsPage onBack={() => { window.location.hash = ""; }} />;
   }
   if (hash === "#feedback") {
     return <FeedbackPage onBack={() => { window.location.hash = ""; }} />;
