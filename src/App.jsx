@@ -13,7 +13,7 @@ import TradingCardsPage from "./TradingCardsPage.jsx";
 import SkinsPage from "./SkinsPage.jsx";
 import CustomPatchesPage from "./CustomPatchesPage.jsx";
 import BookingsPage from "./BookingsPage.jsx";
-import { useAdminData, summarize, FEE_MODEL_LABELS, setWelcomePackageSent, approveFieldClaim, rejectFieldClaim, getFieldNotes, addFieldNote, updateFieldInfo, grantPatchToPlayer, removePatchFromPlayer, updateOwnerFeeModel } from "./hooks/useAdminData";
+import { useAdminData, summarize, FEE_MODEL_LABELS, setWelcomePackageSent, approveFieldClaim, rejectFieldClaim, getFieldNotes, addFieldNote, updateFieldInfo, grantPatchToPlayer, removePatchFromPlayer, updateOwnerFeeModel, setOrganizerVerified } from "./hooks/useAdminData";
 
 function money(cents) {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -804,8 +804,26 @@ const PAYOUT_STATUS_CLASSES = {
 // useAdminData.js for a field owner's account-level choice -- reused as-is
 // here for an organizer event's per-event stamp, same vocabulary.
 
-function OrganizerModal({ organizer: o, onClose }) {
+function OrganizerModal({ organizer: o, onClose, onVerifiedChange }) {
   const payoutStatus = o.payoutsEnabled ? "enabled" : "pending";
+  const [confirmVerify, setConfirmVerify] = useState(false);
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [verifyError, setVerifyError] = useState("");
+  const verifiedAt = o.organizerVerifiedAt?.toDate ? o.organizerVerifiedAt.toDate() : o.organizerVerifiedAt ? new Date(o.organizerVerifiedAt) : null;
+  const changeVerified = async (next) => {
+    setVerifyBusy(true);
+    setVerifyError("");
+    try {
+      const r = await setOrganizerVerified(o.id, next);
+      onVerifiedChange?.(o.id, { organizerVerified: r.verified, organizerVerifiedAt: r.at ? new Date(r.at) : null });
+      setConfirmVerify(false);
+    } catch (err) {
+      console.error("setOrganizerVerified failed:", err);
+      setVerifyError(err?.message || "Couldn't change verification.");
+    } finally {
+      setVerifyBusy(false);
+    }
+  };
   return (
     <div className="fixed inset-0 z-30 bg-navy/60 flex items-center justify-center p-4" onClick={onClose}>
       <div
@@ -835,6 +853,43 @@ function OrganizerModal({ organizer: o, onClose }) {
         </div>
 
         <div className="p-6 space-y-6">
+          <div className={`rounded-xl border p-4 ${o.organizerVerified ? "border-positive/30 bg-positive/5" : "border-cream-line bg-cream/40"}`}>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <div className="text-sm font-semibold text-navy flex items-center gap-1.5">
+                  {o.organizerVerified ? <><Check size={15} className="text-positive" /> Verified organizer</> : "Not verified"}
+                </div>
+                <div className="text-xs text-ink-soft mt-0.5">
+                  {o.organizerVerified
+                    ? `Since ${verifiedAt ? verifiedAt.toLocaleDateString() : "—"}. They can move tickets on their own events.`
+                    : "Verifying lets them move tickets on their own events. Later it also unlocks the badge, the Major label and guest checkout."}
+                </div>
+              </div>
+              {!confirmVerify ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmVerify(true)}
+                  className={`text-sm font-semibold px-3 py-1.5 rounded-lg border ${o.organizerVerified ? "border-negative/40 text-negative hover:bg-negative/5" : "border-accent bg-accent text-white hover:opacity-90"}`}
+                >
+                  {o.organizerVerified ? "Remove verification" : "Verify"}
+                </button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs text-ink">{o.organizerVerified ? `Remove verification from ${o.organizerName}?` : `Verify ${o.organizerName}?`}</span>
+                  <button type="button" onClick={() => setConfirmVerify(false)} disabled={verifyBusy} className="text-sm px-3 py-1.5 rounded-lg border border-cream-line text-ink-soft">Cancel</button>
+                  <button
+                    type="button"
+                    onClick={() => changeVerified(!o.organizerVerified)}
+                    disabled={verifyBusy}
+                    className={`text-sm font-semibold px-3 py-1.5 rounded-lg ${o.organizerVerified ? "bg-negative text-white" : "bg-accent text-white"} disabled:opacity-50`}
+                  >
+                    {verifyBusy ? "Saving…" : o.organizerVerified ? "Remove" : "Verify"}
+                  </button>
+                </div>
+              )}
+            </div>
+            {verifyError && <p className="text-xs text-negative mt-2">{verifyError}</p>}
+          </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-3">
             <InfoRow label="Account name" value={o.name || "—"} />
             <InfoRow
@@ -1085,6 +1140,7 @@ const FIELD_SORT_COLUMNS = {
 
 const ORGANIZER_SORT_COLUMNS = {
   organizer: (o) => o.organizerName,
+  verified: (o) => (o.organizerVerified ? 1 : 0),
   email: (o) => o.email,
   payouts: (o) => (o.payoutsEnabled ? 1 : 0),
   events: (o) => o.eventsCount,
@@ -1157,7 +1213,10 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
 
   const [organizerSearch, setOrganizerSearch] = useState("");
   const [selectedOrganizer, setSelectedOrganizer] = useState(null);
-  const organizerRows = (s?.organizerRows || []).filter((o) =>
+  // Verify/unverify changes made this session, so the list updates without
+  // a full refresh (the data hook loads once).
+  const [verifiedOverrides, setVerifiedOverrides] = useState({});
+  const organizerRows = (s?.organizerRows || []).map((o) => (o.id in verifiedOverrides ? { ...o, ...verifiedOverrides[o.id] } : o)).filter((o) =>
     `${o.organizerName} ${o.email || ""}`.toLowerCase().includes(organizerSearch.toLowerCase())
   );
   const [organizerSort, onSortOrganizer] = useSort();
@@ -1607,6 +1666,7 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
                     <tr className="text-left text-ink-soft text-xs uppercase tracking-wide">
                       <SortTh sortKey="organizer" sort={organizerSort} onSort={onSortOrganizer} className="pl-2">Organizer</SortTh>
                       <SortTh sortKey="email" sort={organizerSort} onSort={onSortOrganizer}>Email</SortTh>
+                      <SortTh sortKey="verified" sort={organizerSort} onSort={onSortOrganizer}>Verified</SortTh>
                       <SortTh sortKey="payouts" sort={organizerSort} onSort={onSortOrganizer}>Payouts</SortTh>
                       <SortTh sortKey="events" sort={organizerSort} onSort={onSortOrganizer} align="right">Events</SortTh>
                       <SortTh sortKey="revenue" sort={organizerSort} onSort={onSortOrganizer} align="right" className="pr-2">Revenue</SortTh>
@@ -1629,6 +1689,15 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
                           </td>
                           <td className="py-2 text-ink">{o.email || "—"}</td>
                           <td className="py-2">
+                            {o.organizerVerified ? (
+                              <span className="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border bg-positive/10 text-positive border-positive/30">
+                                <Check size={12} /> Verified
+                              </span>
+                            ) : (
+                              <span className="text-xs text-ink-soft">—</span>
+                            )}
+                          </td>
+                          <td className="py-2">
                             <span
                               className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full border ${PAYOUT_STATUS_CLASSES[payoutStatus]}`}
                             >
@@ -1641,7 +1710,7 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
                       );
                     })}
                     {organizerRows.length === 0 && (
-                      <tr><td colSpan={5} className="py-4 text-center text-ink-soft">No matches.</td></tr>
+                      <tr><td colSpan={6} className="py-4 text-center text-ink-soft">No matches.</td></tr>
                     )}
                   </tbody>
                 </table>
@@ -1934,8 +2003,9 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
       {selectedOrganizer && (
         <OrganizerModal
           key={selectedOrganizer.id}
-          organizer={selectedOrganizer}
+          organizer={selectedOrganizer.id in verifiedOverrides ? { ...selectedOrganizer, ...verifiedOverrides[selectedOrganizer.id] } : selectedOrganizer}
           onClose={() => setSelectedOrganizer(null)}
+          onVerifiedChange={(uid, v) => setVerifiedOverrides((m) => ({ ...m, [uid]: v }))}
         />
       )}
     </div>

@@ -9,6 +9,13 @@ import { db, functions } from "../lib/firebase";
 // where they're actually used (ownersByFeeModel).
 export const FEE_MODEL_LABELS = { pass_to_player: "Pass to Player", absorb: "Absorb as Field" };
 
+// Verified organizers (2026-12-08). Server-side only (adminSetOrganizerVerified);
+// clients can't write the flag. Unlocks organizer ticket moves for now.
+export async function setOrganizerVerified(uid, verified) {
+  const r = await httpsCallable(functions, "adminSetOrganizerVerified")({ uid, verified });
+  return r.data;
+}
+
 // The admin portal's one write path — everything else here is read-only
 // by design (see atlas-status.md). Firestore rules already let the admin
 // uid write fields/{fieldId}/private/{docId} (isAdmin() gets read AND
@@ -667,6 +674,8 @@ export function summarize(data) {
         name: o.name || null,
         email: o.email || null,
         testAccount: o.testAccount === true,
+        organizerVerified: o.organizerVerified === true,
+        organizerVerifiedAt: o.organizerVerifiedAt || null,
         isFieldOwnerToo: o.accountRoles?.fieldOwner === true,
         payoutsEnabled: o.payoutsEnabled === true,
         chargesEnabled: o.chargesEnabled === true,
