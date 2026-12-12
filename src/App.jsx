@@ -985,12 +985,31 @@ function OrganizerModal({ organizer: o, onClose, onVerifiedChange }) {
 const CHECKIN_METHOD_LABELS = { qr: "QR", code: "Code", name: "Name", before: "Before tracking" };
 
 // How check-ins happened (2026-10-22): QR scan, check-in code, or name
-// search. Per event plus a total, filterable by field. Check-ins from
-// before tracking are their own bucket, not guessed.
+// search. Per event plus a total. Majors added 2026-12-12: filter by all,
+// field events only, Majors only, one field, or one organizer.
 function CheckInMethodsSection({ stats }) {
-  const [fieldFilter, setFieldFilter] = useState("all");
-  const fieldOptions = [...new Map(stats.map((r) => [r.fieldId || r.fieldName, r.fieldName])).entries()];
-  const rows = fieldFilter === "all" ? stats : stats.filter((r) => (r.fieldId || r.fieldName) === fieldFilter);
+  const [hostFilter, setHostFilter] = useState("all");
+  const optionsFor = (type) =>
+    [...new Map(stats.filter((r) => r.hostType === type).map((r) => [r.hostKey, r.hostName])).entries()]
+      .sort((a, b) => String(a[1]).localeCompare(String(b[1])));
+  const fieldOptions = optionsFor("field");
+  const majorOptions = optionsFor("major");
+  const rows = hostFilter === "all"
+    ? stats
+    : hostFilter === "type:field"
+    ? stats.filter((r) => r.hostType === "field")
+    : hostFilter === "type:major"
+    ? stats.filter((r) => r.hostType === "major")
+    : stats.filter((r) => r.hostKey === hostFilter);
+  const totalLabel = hostFilter === "all"
+    ? "All events"
+    : hostFilter === "type:field"
+    ? "All field events"
+    : hostFilter === "type:major"
+    ? "All Majors"
+    : hostFilter.startsWith("org:")
+    ? "All events by this organizer"
+    : "All events at this field";
   const total = rows.reduce((acc, r) => {
     ["qr", "code", "name", "before", "total"].forEach((k) => { acc[k] += r[k]; });
     return acc;
@@ -1008,17 +1027,28 @@ function CheckInMethodsSection({ stats }) {
           <Ticket size={16} /> Check-in methods
         </h2>
         <select
-          value={fieldFilter}
-          onChange={(e) => setFieldFilter(e.target.value)}
+          value={hostFilter}
+          onChange={(e) => setHostFilter(e.target.value)}
           className="px-3 py-1.5 text-sm rounded-lg border border-cream-line bg-cream/50 outline-none focus:border-accent"
         >
-          <option value="all">All fields</option>
-          {fieldOptions.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          <option value="all">All events</option>
+          <option value="type:field">Field events only</option>
+          <option value="type:major">Majors only</option>
+          {fieldOptions.length > 0 && (
+            <optgroup label="Fields">
+              {fieldOptions.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+            </optgroup>
+          )}
+          {majorOptions.length > 0 && (
+            <optgroup label="Majors (by organizer)">
+              {majorOptions.map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+            </optgroup>
+          )}
         </select>
       </div>
       <p className="text-xs text-ink-soft mb-3">
-        How players were checked in: QR scan, check-in code, or name search. "Before tracking" are check-ins from before
-        this was recorded (2026-10-22). Test bookings are left out. Percentages are of that row's check-ins.
+        How players were checked in at field events and Majors: QR scan, check-in code, or name search. "Before tracking" are
+        check-ins from before this was recorded (2026-10-22). Test bookings are left out. Percentages are of that row's check-ins.
       </p>
       <div className="overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
         <table className="w-full text-sm min-w-[640px]">
@@ -1034,7 +1064,7 @@ function CheckInMethodsSection({ stats }) {
           </thead>
           <tbody>
             <tr className="border-t border-cream-dim bg-cream/40 font-medium">
-              <td className="py-2 pl-2 text-navy">All events{fieldFilter === "all" ? "" : " at this field"}</td>
+              <td className="py-2 pl-2 text-navy">{totalLabel}</td>
               {cell(total, "qr")}
               {cell(total, "code")}
               {cell(total, "name")}
@@ -1045,7 +1075,16 @@ function CheckInMethodsSection({ stats }) {
               <tr key={r.eventId} className="border-t border-cream-dim">
                 <td className="py-2 pl-2 text-ink">
                   {r.eventTitle}
-                  <div className="text-xs text-ink-soft">{r.fieldName}{r.eventDate ? ` · ${r.eventDate}` : ""}</div>
+                  {r.hostType === "major" && (
+                    <span className="ml-2 align-middle text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-navy text-white">Major</span>
+                  )}
+                  {r.testEvent && (
+                    <span className="ml-1 align-middle text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded bg-cream-dim text-ink-soft">Test</span>
+                  )}
+                  <div className="text-xs text-ink-soft">
+                    {r.hostType === "major" ? `${r.hostName}${r.fieldName && r.fieldName !== "—" ? ` @ ${r.fieldName}` : ""}` : r.fieldName}
+                    {r.eventDate ? ` · ${r.eventDate}` : ""}
+                  </div>
                 </td>
                 {cell(r, "qr")}
                 {cell(r, "code")}
@@ -1308,7 +1347,7 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
 
   return (
     <div className="min-h-screen bg-cream">
-      <header className="bg-navy text-white px-6 py-4 flex flex-wrap items-center justify-between gap-y-2">
+      <header className="bg-navy text-white px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-y-2">
         <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             <LayoutDashboard size={20} />
@@ -1413,11 +1452,11 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
             )}
           </div>
         </div>
-        <div className="flex items-center gap-4 text-sm">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm min-w-0">
           <button onClick={reload} className="flex items-center gap-1 opacity-90 hover:opacity-100" title="Refresh">
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
           </button>
-          <span className="opacity-70">{email}</span>
+          <span className="opacity-70 hidden sm:inline truncate max-w-[16rem]">{email}</span>
           <button onClick={onSignOut} className="flex items-center gap-1 opacity-90 hover:opacity-100">
             <LogOut size={14} /> Sign out
           </button>
@@ -1428,16 +1467,19 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
           page — the real fix for "scroll forever to reach Addresses" as
           Fields grows, independent of section order or either list's
           length. */}
-      <nav className="sticky top-0 z-20 bg-cream/95 backdrop-blur shadow-sm px-6 py-2 flex items-center gap-4 text-sm">
-        <a href="#fields" className="text-ink hover:text-accent">Fields</a>
-        <a href="#organizers" className="text-ink hover:text-accent">Organizers</a>
-        <a href="#addresses" className="text-ink hover:text-accent">Welcome package targets</a>
-        <a href="#players" className="text-ink hover:text-accent">Players</a>
-        <a href="#bookings" className="text-ink hover:text-accent">Bookings</a>
-        <a href="#checkins" className="text-ink hover:text-accent">Check-ins</a>
+      {/* Mobile (2026-12-12): the links scroll sideways inside the bar
+          (overflow-x-auto + nowrap) instead of widening the whole page,
+          which broke horizontal scrolling on phones. */}
+      <nav className="sticky top-0 z-20 bg-cream/95 backdrop-blur shadow-sm px-4 sm:px-6 py-2 flex items-center gap-4 text-sm overflow-x-auto whitespace-nowrap no-scrollbar">
+        <a href="#fields" className="shrink-0 py-1 text-ink hover:text-accent">Fields</a>
+        <a href="#organizers" className="shrink-0 py-1 text-ink hover:text-accent">Organizers</a>
+        <a href="#addresses" className="shrink-0 py-1 text-ink hover:text-accent">Welcome package targets</a>
+        <a href="#players" className="shrink-0 py-1 text-ink hover:text-accent">Players</a>
+        <a href="#bookings" className="shrink-0 py-1 text-ink hover:text-accent">Bookings</a>
+        <a href="#checkins" className="shrink-0 py-1 pr-2 text-ink hover:text-accent">Check-ins</a>
       </nav>
 
-      <main className="max-w-6xl mx-auto px-6 py-8">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
         {error && (
           <div className="mb-6 flex items-center gap-2 bg-negative/10 text-negative border border-negative/30 rounded-lg px-4 py-3 text-sm">
             <AlertCircle size={16} /> Couldn't load data: {error.message}

@@ -859,14 +859,18 @@ export function summarize(data) {
       return bt - at;
     }),
     insights,
-    checkInMethodStats: buildCheckInMethodStats(bookingRows, events, fields),
+    checkInMethodStats: buildCheckInMethodStats(bookingRows, events, fields, owners),
   };
 }
 
 // Check-in method breakdown (2026-10-22): per event and overall, how
 // check-ins happened. Test bookings (QR rehearsal) are left out.
 // "before" = checked in before methods were recorded — never guessed.
-function buildCheckInMethodStats(bookingRows, events, fields) {
+// Majors (2026-12-12): each row carries hostType "field" | "major". Major
+// = isMajor && hostOwnerId, the same test as the server's isMajorEvent().
+// Majors group under their organizer (hostKey "org:<uid>"), not a field,
+// since a Major's venue is inline and may not be an Atlas field at all.
+function buildCheckInMethodStats(bookingRows, events, fields, owners = []) {
   const empty = () => ({ qr: 0, code: 0, name: 0, before: 0, total: 0 });
   const byEvent = {};
   for (const b of bookingRows) {
@@ -874,7 +878,16 @@ function buildCheckInMethodStats(bookingRows, events, fields) {
     if (!byEvent[b.eventId]) {
       const ev = events.find((e) => e.id === b.eventId) || {};
       const field = fields.find((f) => f.id === ev.fieldId) || null;
-      byEvent[b.eventId] = { eventId: b.eventId, eventTitle: ev.title || b.eventTitle || b.eventId, eventDate: ev.date || null, fieldId: ev.fieldId || null, fieldName: field?.name || ev.venueName || ev.fieldName || "—", ...empty() };
+      const isMajor = ev.isMajor === true && !!ev.hostOwnerId;
+      const venueName = ev.venueName || field?.name || ev.fieldName || null;
+      if (isMajor) {
+        const org = owners.find((o) => o.id === ev.hostOwnerId) || {};
+        const organizerName = org.organizerName || org.name || org.email || "(organizer)";
+        byEvent[b.eventId] = { eventId: b.eventId, eventTitle: ev.title || b.eventTitle || b.eventId, eventDate: ev.date || null, hostType: "major", hostKey: `org:${ev.hostOwnerId}`, hostName: organizerName, fieldId: null, fieldName: venueName || "—", testEvent: ev.testEvent === true, ...empty() };
+      } else {
+        const fieldName = field?.name || ev.venueName || ev.fieldName || "—";
+        byEvent[b.eventId] = { eventId: b.eventId, eventTitle: ev.title || b.eventTitle || b.eventId, eventDate: ev.date || null, hostType: "field", hostKey: `field:${ev.fieldId || fieldName}`, hostName: fieldName, fieldId: ev.fieldId || null, fieldName, testEvent: ev.testEvent === true, ...empty() };
+      }
     }
     const row = byEvent[b.eventId];
     row[b.checkInMethod] += 1;

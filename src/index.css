@@ -8,3 +8,7 @@ html, body, #root {
   background-color: #F2F2ED;
   font-family: "Inter", system-ui, sans-serif;
 }
+
+/* Sideways-scrolling bars (admin section nav) without a visible scrollbar. */
+.no-scrollbar { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
