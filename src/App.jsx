@@ -13,6 +13,7 @@ import TradingCardsPage from "./TradingCardsPage.jsx";
 import SkinsPage from "./SkinsPage.jsx";
 import CustomPatchesPage from "./CustomPatchesPage.jsx";
 import BookingsPage from "./BookingsPage.jsx";
+import OwnersSection from "./OwnersSection.jsx";
 import { useAdminData, summarize, FEE_MODEL_LABELS, setWelcomePackageSent, approveFieldClaim, rejectFieldClaim, getFieldNotes, addFieldNote, updateFieldInfo, grantPatchToPlayer, removePatchFromPlayer, updateOwnerFeeModel, setOrganizerVerified } from "./hooks/useAdminData";
 
 function money(cents) {
@@ -1473,6 +1474,7 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
       <nav className="sticky top-0 z-20 bg-cream/95 backdrop-blur shadow-sm px-4 sm:px-6 py-2 flex items-center gap-4 text-sm overflow-x-auto whitespace-nowrap no-scrollbar">
         <a href="#fields" className="shrink-0 py-1 text-ink hover:text-accent">Fields</a>
         <a href="#organizers" className="shrink-0 py-1 text-ink hover:text-accent">Organizers</a>
+        <a href="#owners" className="shrink-0 py-1 text-ink hover:text-accent">Owner accounts</a>
         <a href="#addresses" className="shrink-0 py-1 text-ink hover:text-accent">Welcome package targets</a>
         <a href="#players" className="shrink-0 py-1 text-ink hover:text-accent">Players</a>
         <a href="#bookings" className="shrink-0 py-1 text-ink hover:text-accent">Bookings</a>
@@ -1758,6 +1760,8 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
                 </table>
               </div>
             </section>
+
+            <OwnersSection owners={data.owners} fields={data.fields} events={data.events} onChanged={reload} />
 
             <section id="addresses" className="bg-white rounded-2xl shadow-md p-5 mt-8 scroll-mt-16">
               <div className="flex items-center justify-between mb-1 gap-4 flex-wrap">

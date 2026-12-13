@@ -895,3 +895,18 @@ function buildCheckInMethodStats(bookingRows, events, fields, owners = []) {
   }
   return Object.values(byEvent).sort((a, b) => String(b.eventDate || "").localeCompare(String(a.eventDate || "")));
 }
+
+// Owner / organizer accounts (2026-12-13). Admin-only Cloud Functions in
+// atlas-players-app (adminDeactivateOwner, adminReactivateOwner,
+// adminDeleteOwner). Privacy section 5 of the owner and organizer policies
+// sends deactivation requests to support; these handle them. The server
+// refuses while an account has upcoming events.
+export async function deactivateOwner(uid) {
+  return (await httpsCallable(functions, "adminDeactivateOwner")({ uid })).data;
+}
+export async function reactivateOwner(uid) {
+  return (await httpsCallable(functions, "adminReactivateOwner")({ uid })).data;
+}
+export async function deleteOwner(uid, confirmEmail) {
+  return (await httpsCallable(functions, "adminDeleteOwner")({ uid, confirmEmail })).data;
+}
