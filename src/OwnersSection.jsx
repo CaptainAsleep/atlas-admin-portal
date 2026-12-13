@@ -124,7 +124,7 @@ export default function OwnersSection({ owners = [], fields = [], events = [], o
         </div>
       </div>
       <p className="text-xs text-ink-soft mb-3">
-        Field owners and organizers. Deactivate when someone emails support asking for it; their sign-in is turned off and their fields stop taking bookings. After 12 months deactivated, delete the account.
+        Field owners and organizers. Deactivate when someone emails support asking for it; their sign-in is turned off. After 12 months deactivated, delete the account.
       </p>
       {dueCount > 0 && (
         <div className="mb-3 flex items-center gap-2 bg-negative/10 text-negative border border-negative/30 rounded-lg px-3 py-2 text-sm">
@@ -210,7 +210,7 @@ function OwnerRow({ r, isOpen, onToggle, step, setStep, typedEmail, setTypedEmai
             {step === "deactivate" && (
               <div className="rounded-xl border border-cream-line bg-white p-3">
                 <p className="text-sm text-ink mb-2">
-                  Deactivate {r.name}? They won't be able to sign in to any Atlas app, including a player account on the same email, and their fields stop taking new bookings. Reactivate any time.
+                  Deactivate {r.name}? They won't be able to sign in to any Atlas app, including a player account on the same email. Reactivate any time.
                 </p>
                 <div className="flex gap-2">
                   <button disabled={busy} onClick={() => setStep(null)} className={`${btn} border border-cream-line text-ink`}>Cancel</button>
