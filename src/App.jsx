@@ -520,6 +520,11 @@ function FieldModal({ field: f, onClose, onSaved }) {
 // optimistic + backed by a background reload (onGranted, implemented in
 // Dashboard) rather than a dedicated re-fetch-this-player call, since a
 // full reload already re-derives patches for everyone in one pass.
+// 1-of-1 patches that already belong to one player and must never be
+// handed out again from here (Michael, 2026-12-16): First Booking is
+// Reaper's, 100th Player is Maziko's. Removing them stays possible.
+const LOCKED_PATCHES = { "first-booking": "Reaper", "100th-player": "Maziko" };
+
 function PlayerModal({ player: p, achievementCatalog, onClose, onGranted, onRemoved }) {
   const [grantingId, setGrantingId] = useState(null);
   const [grantError, setGrantError] = useState("");
@@ -556,6 +561,7 @@ function PlayerModal({ player: p, achievementCatalog, onClose, onGranted, onRemo
   const ownedIds = new Set(p.patches.map((patch) => patch.id));
 
   async function handleGrant(patch) {
+    if (LOCKED_PATCHES[patch.id]) return;
     setGrantingId(patch.id);
     setGrantError("");
     try {
@@ -670,6 +676,7 @@ function PlayerModal({ player: p, achievementCatalog, onClose, onGranted, onRemo
             <div className="grid grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-1">
               {achievementCatalog.map((patch) => {
                 const owned = ownedIds.has(patch.id);
+                const lockedTo = LOCKED_PATCHES[patch.id];
                 return (
                   <div
                     key={patch.id}
@@ -680,14 +687,15 @@ function PlayerModal({ player: p, achievementCatalog, onClose, onGranted, onRemo
                     </span>
                     <button
                       onClick={() => handleGrant(patch)}
-                      disabled={owned || grantingId === patch.id}
+                      disabled={owned || !!lockedTo || grantingId === patch.id}
+                      title={lockedTo && !owned ? `1-of-1, belongs to ${lockedTo}` : undefined}
                       className={`flex-shrink-0 text-xs font-medium px-2.5 py-1 rounded-full border transition-colors disabled:opacity-50 ${
                         owned
                           ? "bg-positive/10 text-positive border-positive/30"
                           : "bg-cream text-ink-soft border-cream-line hover:border-accent hover:text-accent"
                       }`}
                     >
-                      {owned ? "Owned" : grantingId === patch.id ? "Granting…" : "Grant"}
+                      {owned ? "Owned" : lockedTo ? "1-of-1" : grantingId === patch.id ? "Granting…" : "Grant"}
                     </button>
                   </div>
                 );

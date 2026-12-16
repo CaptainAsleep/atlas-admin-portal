@@ -159,6 +159,7 @@ const FILTERS = [
   { id: "low", label: "Low-res", test: (r, q) => r.cardPhotoUrl && (q === "low" || q === "ok" || (!q && r.cardPhotoHiRes === false)) },
   { id: "sharp", label: "Sharp", test: (r, q) => q === "sharp" },
   { id: "paid", label: "Paid changes", test: (r) => (r.credits?.paid || 0) > 0 },
+  { id: "optedin", label: "Opted in", test: (r) => r.kind === "adult" && r.consent?.choice === "in" && !!r.consent?.current },
   { id: "notin", label: "Not opted in", test: (r) => r.kind === "adult" && !(r.consent?.choice === "in" && r.consent?.current) },
   { id: "reported", label: "Reported", test: (r) => r.reports.length > 0 },
   { id: "kids", label: "Kids", test: (r) => r.kind === "child" },

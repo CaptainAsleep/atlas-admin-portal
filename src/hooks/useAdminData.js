@@ -129,6 +129,8 @@ export async function addFieldNote(fieldId, text) {
 // a duplicate. patch.id is the catalog doc's own id (already the correct
 // slug), not re-derived from the name.
 export async function grantPatchToPlayer(uid, patch) {
+  // First Booking (Reaper) and 100th Player (Maziko) are 1-of-1s: never re-grant.
+  if (patch.id === "first-booking" || patch.id === "100th-player") throw new Error("This 1-of-1 patch can't be granted.");
   const ref = doc(db, "users", uid, "patches", patch.id);
   const existing = await getDoc(ref);
   if (existing.exists()) return { alreadyOwned: true };
