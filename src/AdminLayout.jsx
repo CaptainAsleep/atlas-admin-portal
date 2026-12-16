@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard, MapPin, Flag, Briefcase, Package, Users, Layers, ImageOff, Shield,
-  Ticket, QrCode, Star, CalendarDays, DollarSign, Palette, BarChart3, MoreHorizontal, ExternalLink,
+  Ticket, QrCode, Star, CalendarDays, DollarSign, Palette, BarChart3, Sparkles, MoreHorizontal, ExternalLink,
   LogOut, RefreshCw, X,
 } from "lucide-react";
 
@@ -44,6 +44,7 @@ export const NAV_GROUPS = [
       { key: "revenue", label: "Revenue", icon: DollarSign },
       { key: "skins", label: "Skins", icon: Palette },
       { key: "insights", label: "Email insights", icon: BarChart3 },
+      { key: "year-review", label: "Year in Review", icon: Sparkles },
     ],
   },
 ];
