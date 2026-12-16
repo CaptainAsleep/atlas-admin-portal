@@ -37,6 +37,13 @@ export default function FeedbackPage({ onBack }) {
   const fields = events ? [...new Set(events.map((e) => e.fieldName).filter(Boolean))].sort() : [];
   const shown = (events || []).filter((e) => fieldFilter === "all" || e.fieldName === fieldFilter);
 
+  // Atlas Average Rating: every Atlas rating ever submitted (players AND
+  // owners), across all events -- deliberately ignores the field filter.
+  const allAtlas = (events || []).flatMap((e) => e.responses.filter((r) => r.atlasRating));
+  const atlasPlayerCount = allAtlas.filter((r) => r.role === "player").length;
+  const atlasOwnerCount = allAtlas.filter((r) => r.role === "owner").length;
+  const atlasAvg = avg(allAtlas.map((r) => r.atlasRating));
+
   return (
     <div className="font-body">
       {/* Title and navigation live in the app shell (AdminLayout) now;
@@ -48,6 +55,24 @@ export default function FeedbackPage({ onBack }) {
       </div>
 
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-5">
+        {events && (
+          <div className="bg-white rounded-2xl shadow-md p-5 mb-6 flex items-center gap-5 flex-wrap">
+            <div>
+              <div className="text-sm text-ink-soft">Atlas Average Rating</div>
+              <div className="flex items-baseline gap-2">
+                <span className="font-display font-bold text-navy text-4xl">{atlasAvg}</span>
+                {allAtlas.length > 0 && <span className="text-ink-soft text-sm">/ 5</span>}
+              </div>
+            </div>
+            {allAtlas.length > 0 && <Stars n={Math.round(Number(atlasAvg))} />}
+            <div className="text-sm text-ink-soft sm:ml-auto">
+              {allAtlas.length === 0
+                ? "No Atlas ratings yet."
+                : `From ${allAtlas.length} rating${allAtlas.length === 1 ? "" : "s"} · ${atlasPlayerCount} player${atlasPlayerCount === 1 ? "" : "s"}, ${atlasOwnerCount} owner${atlasOwnerCount === 1 ? "" : "s"} · all events`}
+            </div>
+          </div>
+        )}
+
         <p className="text-sm text-ink mb-6 max-w-3xl">
           Requests go out automatically at 6pm Detroit time the day after an event ends, to every checked-in booking plus the host owner.
           Any 1–2 star answer also emails you right away. Owners see their field ratings and field comments in the owner app (Settings → Feedback), without names.
