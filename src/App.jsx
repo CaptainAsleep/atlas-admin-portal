@@ -8,6 +8,7 @@ import {
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "./lib/firebase";
 import AdminLayout, { NAV_ITEMS } from "./AdminLayout.jsx";
+import { RowCard, CardList, MobileSort } from "./MobileCards.jsx";
 import { useAdminAuth } from "./hooks/useAdminAuth";
 import EmailInsightsPage from "./EmailInsightsPage.jsx";
 import FeedbackPage from "./FeedbackPage.jsx";
@@ -933,7 +934,30 @@ function OrganizerModal({ organizer: o, onClose, onVerifiedChange }) {
             <div className="text-ink-soft text-[10px] font-semibold uppercase tracking-wide mb-2">
               Events hosted
             </div>
-            <div className="overflow-auto max-h-56 border border-cream-dim rounded-lg">
+            <div className="md:hidden flex flex-col gap-2">
+              {o.events.map((e) => (
+                <div key={e.id} className="row-card !p-3">
+                  <div className="text-sm font-semibold text-navy">
+                    {e.title}
+                    {(e.testEvent || e.canceled || e.deleted) && (
+                      <span className="text-xs font-normal text-ink-soft">
+                        {" "}({[e.testEvent && "test", e.canceled && "canceled", e.deleted && "deleted"].filter(Boolean).join(", ")})
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-xs text-ink-soft">
+                    {[e.venueName, [e.venueCity, e.venueState].filter(Boolean).join(", ")].filter(Boolean).join(" · ")}
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 mt-2 text-xs">
+                    <div><div className="text-ink-soft">Date</div><div className="text-ink">{e.date || "—"}</div></div>
+                    <div><div className="text-ink-soft">Fee model</div><div className="text-ink">{FEE_MODEL_LABELS[e.feeModel]}</div></div>
+                    <div><div className="text-ink-soft">Paid bookings</div><div className="text-ink">{e.paidBookingsCount}</div></div>
+                  </div>
+                </div>
+              ))}
+              {o.events.length === 0 && <p className="py-3 text-center text-sm text-ink-soft">No events yet.</p>}
+            </div>
+            <div className="hidden md:block overflow-auto max-h-56 border border-cream-dim rounded-lg">
               <table className="w-full text-xs">
                 <thead className="sticky top-0 bg-white">
                   <tr className="text-left text-ink-soft uppercase tracking-wide">
@@ -1024,7 +1048,7 @@ function CheckInMethodsSection({ stats }) {
     </td>
   );
   return (
-    <section id="checkins" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
+    <section id="checkins" className="bg-white rounded-2xl shadow-md p-4 sm:p-5 scroll-mt-16">
       <div className="flex items-center justify-between mb-1 gap-4 flex-wrap">
         <h2 className="font-display font-bold text-navy flex items-center gap-2">
           <Ticket size={16} /> Check-in methods
@@ -1053,7 +1077,31 @@ function CheckInMethodsSection({ stats }) {
         How players were checked in at field events and Majors: QR scan, check-in code, or name search. "Before tracking" are
         check-ins from before this was recorded (2026-10-22). Test bookings are left out. Percentages are of that row's check-ins.
       </p>
-      <div className="overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
+      <CardList
+        items={[{ ...total, eventId: "__total", eventTitle: totalLabel, isTotal: true }, ...rows]}
+        emptyText="No check-ins yet."
+        renderCard={(r) => (
+          <RowCard
+            key={r.eventId}
+            title={r.eventTitle}
+            meta={r.isTotal ? "Total for this filter" : <>{r.hostType === "major" ? `${r.hostName}${r.fieldName && r.fieldName !== "—" ? ` @ ${r.fieldName}` : ""}` : r.fieldName}{r.eventDate ? ` · ${r.eventDate}` : ""}</>}
+            badges={(r.hostType === "major" || r.testEvent) ? (
+              <>
+                {r.hostType === "major" && <span className="pill pill-dark">Major</span>}
+                {r.testEvent && <span className="pill pill-neutral">Test</span>}
+              </>
+            ) : null}
+            fields={[
+              ["QR", <>{r.qr} <span className="text-ink-soft text-xs">{pct(r.qr, r.total)}</span></>],
+              ["Code", <>{r.code} <span className="text-ink-soft text-xs">{pct(r.code, r.total)}</span></>],
+              ["Name", <>{r.name} <span className="text-ink-soft text-xs">{pct(r.name, r.total)}</span></>],
+              ["Before tracking", <>{r.before} <span className="text-ink-soft text-xs">{pct(r.before, r.total)}</span></>],
+              ["Check-ins", <span className="font-semibold">{r.total}</span>],
+            ]}
+          />
+        )}
+      />
+      <div className="hidden md:block overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
         <table className="w-full text-sm min-w-[640px]">
           <thead className="sticky top-0 bg-white shadow-sm">
             <tr className="text-left text-ink-soft text-xs uppercase tracking-wide">
@@ -1347,6 +1395,61 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
     }
   }
 
+  // Shared between each list's desktop table and its phone cards.
+  const claimControls = (f) => (
+    <div className="flex items-center gap-1.5 flex-wrap">
+      <span className="text-accent">pending claim</span>
+      <button
+        onClick={() => handleApproveClaim(f.id, f.claimRequestedBy)}
+        disabled={claimActionIds.has(f.id) || !f.claimRequestedBy}
+        className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full border transition-colors disabled:opacity-50 bg-positive/10 text-positive border-positive/30 hover:bg-positive/20"
+        title={f.claimRequestedByEmail ? `Approve claim from ${f.claimRequestedByEmail}` : "Approve"}
+      >
+        <Check size={12} /> Approve
+      </button>
+      <button
+        onClick={() => handleRejectClaim(f.id)}
+        disabled={claimActionIds.has(f.id)}
+        className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full border transition-colors disabled:opacity-50 bg-cream text-ink-soft border-cream-line hover:border-accent hover:text-accent"
+        title="Reject"
+      >
+        <X size={12} /> Reject
+      </button>
+    </div>
+  );
+  const sentControl = (f) => {
+    const wp = f.welcomePackageStatus;
+    return (
+      <>
+        <button
+          onClick={() => handleToggleSent(f.id, !wp?.sent)}
+          disabled={sendingIds.has(f.id)}
+          className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full border transition-colors disabled:opacity-50 ${
+            wp?.sent
+              ? "bg-positive/10 text-positive border-positive/30 hover:bg-positive/20"
+              : "bg-cream text-ink-soft border-cream-line hover:border-accent hover:text-accent"
+          }`}
+          title={wp?.sent ? "Click to unmark" : "Mark this field's welcome package as sent"}
+        >
+          {wp?.sent ? (
+            <>
+              <Check size={12} /> Sent
+            </>
+          ) : (
+            "Mark sent"
+          )}
+        </button>
+        {wp?.sent && wp?.sentAt?.toDate && (
+          <div className="text-[10px] text-ink-soft mt-1">
+            {wp.sentAt.toDate().toLocaleDateString()}
+          </div>
+        )}
+      </>
+    );
+  };
+  const bookingTotal = (b) => (b.paid ? (b.freeEntry ? "Free entry" : b.paidByVoucher ? "Voucher" : money(b.amountPaidCents)) : "Free");
+  const shortDate = (ts) => (ts?.toDate ? ts.toDate().toLocaleDateString() : "—");
+
   return (
     <div>
       <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
@@ -1474,17 +1577,17 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
             </>)}
 
             {view === "fields" && (<>
-            <section id="fields" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
+            <section id="fields" className="bg-white rounded-2xl shadow-md p-4 sm:p-5 scroll-mt-16">
               <div className="flex items-center justify-between mb-3 gap-4 flex-wrap">
                 <h2 className="font-display font-bold text-navy">Fields ({fieldRows.length}{fieldSearch ? ` of ${s.fieldRows.length}` : ""})</h2>
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-soft" />
                   <input
                     type="text"
                     value={fieldSearch}
                     onChange={(e) => setFieldSearch(e.target.value)}
                     placeholder="Search field or owner…"
-                    className="pl-8 pr-3 py-1.5 text-sm rounded-lg border border-cream-line bg-cream/50 outline-none focus:border-accent w-56"
+                    className="pl-8 pr-3 py-1.5 text-sm rounded-lg border border-cream-line bg-cream/50 outline-none focus:border-accent w-full sm:w-56"
                   />
                 </div>
               </div>
@@ -1497,7 +1600,32 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
                   the part that actually keeps the table usable once it's
                   hundreds of rows long, not just findable via the search
                   box above. */}
-              <div className="overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
+              <MobileSort sort={fieldSort} onSort={onSortField} options={[["field", "Field"], ["owner", "Owner"], ["status", "Field status"], ["claim", "Claim"], ["events", "Events"], ["paidBookings", "Paid bookings"], ["revenue", "Revenue"]]} />
+              <CardList
+                items={applySort(fieldRows, fieldSort, FIELD_SORT_COLUMNS)}
+                emptyText={`No fields match "${fieldSearch}".`}
+                renderCard={(f) => (
+                  <RowCard
+                    key={f.id}
+                    title={f.name}
+                    meta={f.ownerName}
+                    onOpen={() => setSelectedField(f)}
+                    badges={
+                      <>
+                        {f.status === "active"
+                          ? <span className="pill pill-positive">active</span>
+                          : <span className="pill pill-neutral" title={f.statusNotes || undefined}>{FIELD_STATUS_LABELS[f.status] || f.status}</span>}
+                        {!f.claimPending && (f.claimed
+                          ? <span className="pill pill-positive">claimed</span>
+                          : <span className="pill pill-neutral">unclaimed</span>)}
+                      </>
+                    }
+                    fields={[["Events", f.eventsCount], ["Paid bookings", f.paidBookingsCount], ["Revenue", money(f.revenueCents)]]}
+                    footer={f.claimPending ? claimControls(f) : null}
+                  />
+                )}
+              />
+              <div className="hidden md:block overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
                 <table className="w-full text-sm min-w-[640px]">
                   <thead className="sticky top-0 bg-white shadow-sm">
                     <tr className="text-left text-ink-soft text-xs uppercase tracking-wide">
@@ -1534,25 +1662,7 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
                         </td>
                         <td className="py-2 text-ink">
                           {f.claimPending ? (
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-accent">pending claim</span>
-                              <button
-                                onClick={() => handleApproveClaim(f.id, f.claimRequestedBy)}
-                                disabled={claimActionIds.has(f.id) || !f.claimRequestedBy}
-                                className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full border transition-colors disabled:opacity-50 bg-positive/10 text-positive border-positive/30 hover:bg-positive/20"
-                                title={f.claimRequestedByEmail ? `Approve claim from ${f.claimRequestedByEmail}` : "Approve"}
-                              >
-                                <Check size={12} /> Approve
-                              </button>
-                              <button
-                                onClick={() => handleRejectClaim(f.id)}
-                                disabled={claimActionIds.has(f.id)}
-                                className="inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full border transition-colors disabled:opacity-50 bg-cream text-ink-soft border-cream-line hover:border-accent hover:text-accent"
-                                title="Reject"
-                              >
-                                <X size={12} /> Reject
-                              </button>
-                            </div>
+                            claimControls(f)
                           ) : f.claimed ? (
                             <span className="text-positive">claimed</span>
                           ) : (
@@ -1574,19 +1684,19 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
             </>)}
 
             {view === "organizers" && (<>
-            <section id="organizers" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
+            <section id="organizers" className="bg-white rounded-2xl shadow-md p-4 sm:p-5 scroll-mt-16">
               <div className="flex items-center justify-between mb-1 gap-4 flex-wrap">
                 <h2 className="font-display font-bold text-navy flex items-center gap-2">
                   <Users size={16} /> Organizers ({organizerRows.length}{organizerSearch ? ` of ${s.organizerRows.length}` : ""})
                 </h2>
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-soft" />
                   <input
                     type="text"
                     value={organizerSearch}
                     onChange={(e) => setOrganizerSearch(e.target.value)}
                     placeholder="Search name or email…"
-                    className="pl-8 pr-3 py-1.5 text-sm rounded-lg border border-cream-line bg-cream/50 outline-none focus:border-accent w-56"
+                    className="pl-8 pr-3 py-1.5 text-sm rounded-lg border border-cream-line bg-cream/50 outline-none focus:border-accent w-full sm:w-56"
                   />
                 </div>
               </div>
@@ -1595,7 +1705,29 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
                 to) owning a field. Click a row for payout status, terms acceptance, and every event they've
                 created.
               </p>
-              <div className="overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
+              <MobileSort sort={organizerSort} onSort={onSortOrganizer} options={[["organizer", "Organizer"], ["email", "Email"], ["verified", "Verified"], ["payouts", "Payouts"], ["events", "Events"], ["revenue", "Revenue"]]} />
+              <CardList
+                items={applySort(organizerRows, organizerSort, ORGANIZER_SORT_COLUMNS)}
+                renderCard={(o) => {
+                  const payoutStatus = o.payoutsEnabled ? "enabled" : "pending";
+                  return (
+                    <RowCard
+                      key={o.id}
+                      title={<>{o.organizerName}{o.testAccount && <span className="text-xs font-normal text-ink-soft"> · test</span>}</>}
+                      meta={o.email || "No email"}
+                      onOpen={() => setSelectedOrganizer(o)}
+                      badges={
+                        <>
+                          {o.organizerVerified && <span className="pill pill-positive"><Check size={12} /> Verified</span>}
+                          <span className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full border ${PAYOUT_STATUS_CLASSES[payoutStatus]}`}>{PAYOUT_STATUS_LABELS[payoutStatus]}</span>
+                        </>
+                      }
+                      fields={[["Events", o.eventsCount], ["Revenue", money(o.feeRevenueCents)]]}
+                    />
+                  );
+                }}
+              />
+              <div className="hidden md:block overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
                 <table className="w-full text-sm min-w-[640px]">
                   <thead className="sticky top-0 bg-white shadow-sm">
                     <tr className="text-left text-ink-soft text-xs uppercase tracking-wide">
@@ -1658,19 +1790,19 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
             </>)}
 
             {view === "welcome" && (<>
-            <section id="addresses" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
+            <section id="addresses" className="bg-white rounded-2xl shadow-md p-4 sm:p-5 scroll-mt-16">
               <div className="flex items-center justify-between mb-1 gap-4 flex-wrap">
                 <h2 className="font-display font-bold text-navy flex items-center gap-2">
                   <Package size={16} /> Welcome package targets ({addressRows.length}{addressSearch ? ` of ${addressCandidates.length}` : ""})
                 </h2>
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-soft" />
                   <input
                     type="text"
                     value={addressSearch}
                     onChange={(e) => setAddressSearch(e.target.value)}
                     placeholder="Search field or city…"
-                    className="pl-8 pr-3 py-1.5 text-sm rounded-lg border border-cream-line bg-cream/50 outline-none focus:border-accent w-56"
+                    className="pl-8 pr-3 py-1.5 text-sm rounded-lg border border-cream-line bg-cream/50 outline-none focus:border-accent w-full sm:w-56"
                   />
                 </div>
               </div>
@@ -1684,7 +1816,22 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
                   <AlertCircle size={14} /> {sendError}
                 </div>
               )}
-              <div className="overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
+              <MobileSort sort={addressSort} onSort={onSortAddress} options={[["field", "Field"], ["address", "Address"], ["sent", "Sent"]]} />
+              <CardList
+                items={applySort(addressRows, addressSort, ADDRESS_SORT_COLUMNS)}
+                renderCard={(f) => {
+                  const mailingAddress = [f.address, f.city].filter(Boolean).join(", ");
+                  return (
+                    <RowCard
+                      key={f.id}
+                      title={f.name}
+                      meta={mailingAddress || <span className="italic">No address on file. Add one from the field's details.</span>}
+                      footer={<div>{sentControl(f)}</div>}
+                    />
+                  );
+                }}
+              />
+              <div className="hidden md:block overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
                 <table className="w-full text-sm min-w-[480px]">
                   <thead className="sticky top-0 bg-white shadow-sm">
                     <tr className="text-left text-ink-soft text-xs uppercase tracking-wide">
@@ -1695,7 +1842,6 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
                   </thead>
                   <tbody>
                     {applySort(addressRows, addressSort, ADDRESS_SORT_COLUMNS).map((f) => {
-                      const wp = f.welcomePackageStatus;
                       const mailingAddress = [f.address, f.city].filter(Boolean).join(", ");
                       return (
                         <tr key={f.id} className="border-t border-cream-dim align-top">
@@ -1708,29 +1854,7 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
                             )}
                           </td>
                           <td className="py-2 pr-2 text-right">
-                            <button
-                              onClick={() => handleToggleSent(f.id, !wp?.sent)}
-                              disabled={sendingIds.has(f.id)}
-                              className={`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full border transition-colors disabled:opacity-50 ${
-                                wp?.sent
-                                  ? "bg-positive/10 text-positive border-positive/30 hover:bg-positive/20"
-                                  : "bg-cream text-ink-soft border-cream-line hover:border-accent hover:text-accent"
-                              }`}
-                              title={wp?.sent ? "Click to unmark" : "Mark this field's welcome package as sent"}
-                            >
-                              {wp?.sent ? (
-                                <>
-                                  <Check size={12} /> Sent
-                                </>
-                              ) : (
-                                "Mark sent"
-                              )}
-                            </button>
-                            {wp?.sent && wp?.sentAt?.toDate && (
-                              <div className="text-[10px] text-ink-soft mt-1">
-                                {wp.sentAt.toDate().toLocaleDateString()}
-                              </div>
-                            )}
+                            {sentControl(f)}
                           </td>
                         </tr>
                       );
@@ -1745,19 +1869,19 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
             </>)}
 
             {view === "players" && (<>
-            <section id="players" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
+            <section id="players" className="bg-white rounded-2xl shadow-md p-4 sm:p-5 scroll-mt-16">
               <div className="flex items-center justify-between mb-1 gap-4 flex-wrap">
                 <h2 className="font-display font-bold text-navy flex items-center gap-2">
                   <Users size={16} /> Players ({playerRows.length}{playerSearch ? ` of ${s.playerRows.length}` : ""})
                 </h2>
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-soft" />
                   <input
                     type="text"
                     value={playerSearch}
                     onChange={(e) => setPlayerSearch(e.target.value)}
                     placeholder="Search callsign, email, or team…"
-                    className="pl-8 pr-3 py-1.5 text-sm rounded-lg border border-cream-line bg-cream/50 outline-none focus:border-accent w-56"
+                    className="pl-8 pr-3 py-1.5 text-sm rounded-lg border border-cream-line bg-cream/50 outline-none focus:border-accent w-full sm:w-56"
                   />
                 </div>
               </div>
@@ -1765,7 +1889,20 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
                 Click a callsign for full account details and to grant a catalog patch by hand — the ones
                 the app can't auto-grant yet (Bug Hunter, Ambassador, Secret Agent, etc.).
               </p>
-              <div className="overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
+              <MobileSort sort={playerSort} onSort={onSortPlayer} options={[["callsign", "Callsign"], ["email", "Email"], ["team", "Team"], ["patches", "Patches"], ["joined", "Joined"]]} />
+              <CardList
+                items={applySort(playerRows, playerSort, PLAYER_SORT_COLUMNS)}
+                renderCard={(p) => (
+                  <RowCard
+                    key={p.uid}
+                    title={p.callsign}
+                    meta={p.email || "No email"}
+                    onOpen={() => setSelectedPlayer(p)}
+                    fields={[["Team", p.teamName || "—"], ["Patches", p.patchCount], ["Joined", shortDate(p.createdAt)]]}
+                  />
+                )}
+              />
+              <div className="hidden md:block overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
                 <table className="w-full text-sm min-w-[640px]">
                   <thead className="sticky top-0 bg-white shadow-sm">
                     <tr className="text-left text-ink-soft text-xs uppercase tracking-wide">
@@ -1806,19 +1943,19 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
             </>)}
 
             {view === "bookings" && (<>
-            <section id="bookings" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
+            <section id="bookings" className="bg-white rounded-2xl shadow-md p-4 sm:p-5 scroll-mt-16">
               <div className="flex items-center justify-between mb-1 gap-4 flex-wrap">
                 <h2 className="font-display font-bold text-navy flex items-center gap-2">
                   <Ticket size={16} /> Bookings ({bookingRows.length}{bookingSearch ? ` of ${s.bookingRows.length}` : ""})
                 </h2>
-                <div className="relative">
+                <div className="relative w-full sm:w-auto">
                   <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-soft" />
                   <input
                     type="text"
                     value={bookingSearch}
                     onChange={(e) => setBookingSearch(e.target.value)}
                     placeholder="Search callsign, email, field, or event…"
-                    className="pl-8 pr-3 py-1.5 text-sm rounded-lg border border-cream-line bg-cream/50 outline-none focus:border-accent w-56"
+                    className="pl-8 pr-3 py-1.5 text-sm rounded-lg border border-cream-line bg-cream/50 outline-none focus:border-accent w-full sm:w-56"
                   />
                 </div>
               </div>
@@ -1826,7 +1963,31 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
                 Every booking across every event, newest first. Click a row for the full detail, including
                 confirmation-email status and a Stripe-traceable reference for paid bookings.
               </p>
-              <div className="overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
+              <MobileSort sort={bookingSort} onSort={onSortBooking} options={[["player", "Player"], ["field", "Field / Event"], ["booked", "Booked"], ["total", "Total"], ["party", "Party"], ["email", "Email"], ["checkin", "Check-in"], ["code", "Code"]]} />
+              <CardList
+                items={applySort(bookingRows, bookingSort, BOOKING_SORT_COLUMNS)}
+                renderCard={(b) => (
+                  <RowCard
+                    key={b.id}
+                    title={b.callsign}
+                    meta={<>{b.fieldName}<br />{b.eventTitle}</>}
+                    onOpen={() => setSelectedBooking(b)}
+                    badges={
+                      <>
+                        <span className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full border ${EMAIL_STATUS_CLASSES[b.emailStatus]}`}>Email: {EMAIL_STATUS_LABELS[b.emailStatus]}</span>
+                        {b.checkedIn && <span className="pill pill-positive"><Check size={12} /> Checked in · {CHECKIN_METHOD_LABELS[b.checkInMethod]}</span>}
+                      </>
+                    }
+                    fields={[
+                      ["Booked", shortDate(b.bookedAt)],
+                      ["Total", bookingTotal(b)],
+                      ["Party", b.partyLabel],
+                      ["Code", <span className="font-mono text-xs">{b.atlasCode || b.bookingRef}</span>],
+                    ]}
+                  />
+                )}
+              />
+              <div className="hidden md:block overflow-auto max-h-[28rem] border border-cream-dim rounded-lg">
                 <table className="w-full text-sm min-w-[760px]">
                   <thead className="sticky top-0 bg-white shadow-sm">
                     <tr className="text-left text-ink-soft text-xs uppercase tracking-wide">

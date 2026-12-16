@@ -79,7 +79,7 @@ export default function FeedbackPage({ onBack }) {
                     <h2 className="font-display font-bold text-navy">{e.fieldName} — {e.eventTitle}</h2>
                     <p className="text-sm text-ink-soft">{fmtDate(e.eventDate)}</p>
                   </div>
-                  <div className="flex gap-6 text-sm">
+                  <div className="grid grid-cols-2 sm:flex gap-x-6 gap-y-3 text-sm w-full sm:w-auto">
                     <div><div className="text-ink-soft">Responses</div><div className="font-display font-bold text-navy text-lg">{players.length} / {e.sent}</div></div>
                     <div><div className="text-ink-soft">Field avg</div><div className="font-display font-bold text-navy text-lg">{avg(players.map((r) => r.fieldRating).filter(Boolean))}</div></div>
                     <div><div className="text-ink-soft">Atlas avg</div><div className="font-display font-bold text-navy text-lg">{avg(players.map((r) => r.atlasRating).filter(Boolean))}</div></div>
@@ -89,7 +89,33 @@ export default function FeedbackPage({ onBack }) {
                 {e.responses.length === 0 ? (
                   <p className="text-sm text-ink-soft">No responses yet.</p>
                 ) : (
-                  <div className="overflow-x-auto">
+                  <>
+                  <div className="md:hidden flex flex-col gap-2.5">
+                    {e.responses.map((r, i) => (
+                      <div key={i} className="row-card">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="font-semibold text-navy text-[15px]">{r.role === "owner" ? "Owner" : r.callsign || "Player"}</div>
+                          {(r.quoteConsent || r.callOptIn) && (
+                            <div className="flex flex-wrap justify-end gap-1">
+                              {r.quoteConsent && <span className="pill pill-accent">OK to quote</span>}
+                              {r.callOptIn && <span className="pill pill-accent">Open to a call</span>}
+                            </div>
+                          )}
+                        </div>
+                        {r.role !== "owner" && (
+                          <div className="mt-3 pt-3 border-t border-cream-dim">
+                            <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-medium text-ink-soft">Field</span><Stars n={r.fieldRating} /></div>
+                            {r.fieldComment && <p className="text-sm text-ink whitespace-pre-wrap mt-1">{r.fieldComment}</p>}
+                          </div>
+                        )}
+                        <div className="mt-3 pt-3 border-t border-cream-dim">
+                          <div className="flex items-center justify-between gap-2"><span className="text-[11px] font-medium text-ink-soft">Atlas</span><Stars n={r.atlasRating} /></div>
+                          {r.atlasComment && <p className="text-sm text-ink whitespace-pre-wrap mt-1">{r.atlasComment}</p>}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-sm min-w-[760px]">
                       <thead>
                         <tr className="text-left text-ink-soft">
@@ -117,6 +143,7 @@ export default function FeedbackPage({ onBack }) {
                       </tbody>
                     </table>
                   </div>
+                  </>
                 )}
               </section>
             );

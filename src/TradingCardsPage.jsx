@@ -243,13 +243,49 @@ export default function TradingCardsPage({ onBack }) {
               className={`px-3 py-1.5 rounded-full text-sm ${filter === f.id ? "bg-navy text-white" : "bg-white text-ink border border-cream-line"}`}>{f.label}</button>
           ))}
           <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search callsign…"
-            className="ml-auto px-3 py-1.5 rounded-full border border-cream-line text-sm bg-white" />
+            className="w-full sm:w-auto sm:ml-auto px-3 py-2 sm:py-1.5 rounded-full border border-cream-line text-sm bg-white" />
         </div>
 
         {!data ? (
           <p className="text-sm text-ink-soft">{loading ? "Loading…" : ""}</p>
         ) : (
-          <div className="bg-white rounded-2xl shadow-md overflow-x-auto">
+          <>
+          <div className="md:hidden flex flex-col gap-2.5">
+            {rows.map((r) => {
+              const q = quality(px[r.id]);
+              return (
+                <button key={`${r.kind}_${r.id}`} type="button" onClick={() => setOpenKey(`${r.kind}_${r.id}`)} className="row-card text-left w-full">
+                  <div className="flex items-start gap-3">
+                    {r.cardPhotoUrl
+                      ? <img src={r.cardPhotoUrl} alt="" loading="lazy" onLoad={measure(r.id)} className="w-12 h-[68px] object-cover rounded-md border border-cream-line shrink-0" />
+                      : <div className="w-12 h-[68px] rounded-md border border-dashed border-cream-line shrink-0" />}
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold text-navy text-[15px] leading-snug">{r.callsign || "(none)"} <span className="font-normal text-ink-soft text-xs">#{r.serial ?? "—"}</span></div>
+                      {r.kind === "child" && <div className="text-xs text-ink-soft">Kid · parent {r.guardianCallsign || "?"}</div>}
+                      <div className="mt-1.5 flex flex-wrap gap-1">
+                        {!r.cardPhotoUrl ? <span className="text-xs text-ink-soft">No photo</span>
+                          : q ? <Badge className={Q_STYLE[q]}>{Q_LABEL[q]} · {Math.max(px[r.id].w, px[r.id].h)}px</Badge>
+                          : null}
+                        {r.optOut && <Badge className="bg-cream text-ink">Opted out</Badge>}
+                        {!r.migrated && <Badge className="bg-amber-100 text-amber-800">Not migrated</Badge>}
+                        {r.reports.some((x) => x.status === "hidden") && <Badge className="bg-red-100 text-negative">Hidden</Badge>}
+                        {r.reports.some((x) => x.status === "open") && <Badge className="bg-amber-100 text-amber-800">Reported</Badge>}
+                        {r.credits?.unused ? <Badge className="bg-green-100 text-green-800">Unused credit</Badge> : null}
+                      </div>
+                    </div>
+                  </div>
+                  <dl className="grid grid-cols-2 gap-x-3 gap-y-2 mt-3 pt-3 border-t border-cream-dim text-sm">
+                    <div><dt className="text-[11px] font-medium text-ink-soft">Rank</dt><dd className="text-ink">{TIER_LABEL[r.tier] || r.tier}</dd></div>
+                    <div><dt className="text-[11px] font-medium text-ink-soft">Decks</dt><dd className="text-ink">{r.circulation}</dd></div>
+                    <div><dt className="text-[11px] font-medium text-ink-soft">Photo changes</dt><dd className="text-ink">{r.cardPhotoChanges}{r.credits?.paid ? ` · ${r.credits.paid} paid` : ""}</dd></div>
+                    <div><dt className="text-[11px] font-medium text-ink-soft">Consent</dt><dd className="text-ink">{r.kind === "child" ? "Parent" : consentText(r.consent)}</dd></div>
+                  </dl>
+                </button>
+              );
+            })}
+            {rows.length === 0 && <p className="p-4 text-sm text-ink-soft">Nothing matches.</p>}
+          </div>
+          <div className="hidden md:block bg-white rounded-2xl shadow-md overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-ink-soft border-b border-cream-line">
                 <tr>
@@ -295,6 +331,7 @@ export default function TradingCardsPage({ onBack }) {
             </table>
             {rows.length === 0 && <p className="p-4 text-sm text-ink-soft">Nothing matches.</p>}
           </div>
+          </>
         )}
       </main>
       {openRow && <Detail row={openRow} px={px[openRow.id]} onClose={() => setOpenKey(null)} onChanged={load} />}

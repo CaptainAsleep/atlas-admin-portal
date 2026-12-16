@@ -123,7 +123,25 @@ export default function SkinsPage({ onBack }) {
               {sum.months.length === 0 ? (
                 <p className="text-sm text-ink-soft">No skin sales yet.</p>
               ) : (
-                <table className="w-full text-sm min-w-[640px]">
+                <>
+                <div className="md:hidden flex flex-col gap-2.5">
+                  {sum.months.map(([k, m]) => (
+                    <div key={k} className="row-card">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <div className="font-semibold text-navy text-[15px]">{monthLabel(k)}</div>
+                        <div className="font-semibold text-navy">{money(m.gross)}</div>
+                      </div>
+                      <dl className="grid grid-cols-2 gap-x-3 gap-y-2 mt-3 pt-3 border-t border-cream-dim">
+                        {VIA.map((v) => (
+                          <div key={v}><dt className="text-[11px] font-medium text-ink-soft">{VIA_LABEL[v]}</dt><dd className="text-sm text-ink">{money(m[v])}</dd></div>
+                        ))}
+                        <div><dt className="text-[11px] font-medium text-ink-soft">Est. fees</dt><dd className="text-sm text-ink-soft">{money(m.fees)}</dd></div>
+                        <div><dt className="text-[11px] font-medium text-ink-soft">Est. net</dt><dd className="text-sm text-ink">{money(m.gross - m.fees)}</dd></div>
+                      </dl>
+                    </div>
+                  ))}
+                </div>
+                <table className="hidden md:table w-full text-sm min-w-[640px]">
                   <thead>
                     <tr className="text-left text-ink-soft">
                       <th className="py-2 pr-3 font-medium">Month</th>
@@ -145,6 +163,7 @@ export default function SkinsPage({ onBack }) {
                     ))}
                   </tbody>
                 </table>
+                </>
               )}
             </section>
 
