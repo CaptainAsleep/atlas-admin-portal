@@ -65,7 +65,10 @@ export default function EmailInsightsPage({ data, s, onBack }) {
       })
       .catch((err) => {
         console.error("getEmailInsights failed:", err);
-        if (!cancelled) setResendError("Couldn't load Resend email stats — try refreshing.");
+        // Show the server's reason (e.g. a Resend 401) when it sent one;
+        // "internal" is Firebase's generic code and says nothing useful.
+        const reason = err?.code && !String(err.code).endsWith("internal") ? ` (${err.message})` : "";
+        if (!cancelled) setResendError(`Couldn't load Resend email stats — try refreshing.${reason}`);
       });
     return () => {
       cancelled = true;
