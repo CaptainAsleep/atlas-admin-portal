@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   LayoutDashboard, MapPin, Flag, Briefcase, Package, Users, Layers, ImageOff, Shield,
-  Ticket, QrCode, Star, DollarSign, Palette, BarChart3, MoreHorizontal, ExternalLink,
+  Ticket, QrCode, Star, CalendarDays, DollarSign, Palette, BarChart3, MoreHorizontal, ExternalLink,
   LogOut, RefreshCw, X,
 } from "lucide-react";
 
@@ -32,6 +32,7 @@ export const NAV_GROUPS = [
   {
     label: "Operations",
     items: [
+      { key: "events", label: "Events", icon: CalendarDays },
       { key: "bookings", label: "Bookings", icon: Ticket },
       { key: "checkins", label: "Check-ins", icon: QrCode },
       { key: "feedback", label: "Feedback", icon: Star },
