@@ -113,14 +113,16 @@ export default function EmailInsightsPage({ data, s, onBack }) {
   }, [insights, resendData]);
 
   return (
-    <div style={{ ...DARK_VARS, background: "var(--ei-page)", minHeight: "100vh" }}>
+    <div style={{ ...DARK_VARS, background: "var(--ei-page)", borderRadius: 16, margin: "20px 16px", paddingTop: 4 }}>
       <div className="ei-wrap" ref={containerRef}>
         <style>{EI_CSS}</style>
-        <div className="ei-topbar">
-          <button type="button" className="ei-back" onClick={onBack}>
-            ← Back to dashboard
-          </button>
-        </div>
+        {onBack && (
+          <div className="ei-topbar">
+            <button type="button" className="ei-back" onClick={onBack}>
+              ← Back to dashboard
+            </button>
+          </div>
+        )}
         <header>
           <h1>Email &amp; signup insights</h1>
           <p>

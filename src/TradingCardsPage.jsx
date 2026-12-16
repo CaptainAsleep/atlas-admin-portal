@@ -211,18 +211,16 @@ export default function TradingCardsPage({ onBack }) {
   };
 
   return (
-    <div className="min-h-screen bg-cream font-body">
-      <header className="bg-navy text-white">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
-          <button onClick={onBack} className="flex items-center gap-1 opacity-90 hover:opacity-100 text-sm"><ChevronLeft size={16} /> Dashboard</button>
-          <h1 className="font-display font-bold text-lg">Trading cards</h1>
-          <button onClick={load} className="flex items-center gap-1 opacity-90 hover:opacity-100 text-sm" title="Refresh">
+    <div className="font-body">
+      {/* Title and navigation live in the app shell (AdminLayout) now;
+          this page keeps only its own Refresh. */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 flex justify-end">
+        <button onClick={load} className="btn-depth" title="Refresh">
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
           </button>
-        </div>
-      </header>
+      </div>
 
-      <main className="max-w-6xl mx-auto px-6 py-8">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-5">
         <p className="text-sm text-ink mb-5 max-w-3xl">
           Every player and public child card. Photo size is measured from the actual image: Sharp is {SHARP_PX}px or more on the long side, Medium is {OK_PX}–{SHARP_PX - 1}px, and Low-res is under {OK_PX}px.
           Click a row for everything about that card.

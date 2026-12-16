@@ -156,20 +156,17 @@ export default function BookingsPage({ onBack }) {
   const event = (events || []).find((e) => e.id === eventId);
 
   return (
-    <div className="min-h-screen bg-cream font-body">
-      <header className="bg-navy text-white">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
-          <button onClick={onBack} className="flex items-center gap-1 opacity-90 hover:opacity-100 text-sm">
-            <ChevronLeft size={16} /> Dashboard
-          </button>
-          <h1 className="font-display font-bold text-lg">Bookings</h1>
-          <button onClick={() => loadBookings()} disabled={!eventId} className="flex items-center gap-1 opacity-90 hover:opacity-100 text-sm disabled:opacity-40" title="Refresh">
+    <div className="font-body">
+      {/* Title and navigation live in the app shell (AdminLayout) now;
+          this page keeps only its own Refresh. */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 flex justify-end">
+        <button onClick={() => loadBookings()} disabled={!eventId} className="btn-depth disabled:opacity-40" title="Refresh">
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
           </button>
-        </div>
-      </header>
+      </div>
 
-      <main className="max-w-6xl mx-auto px-6 py-8">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-5">
+        <h2 className="font-display font-bold text-navy text-lg mb-2">Move a ticket</h2>
         <p className="text-sm text-ink mb-6 max-w-3xl">
           Move a ticket to another Atlas account by email: typo&rsquo;d emails, shared family emails, or a buyer who signs in with a different email.
           Payment, team and role stay the same. Bookings with children, and checked-in bookings, can&rsquo;t be moved.

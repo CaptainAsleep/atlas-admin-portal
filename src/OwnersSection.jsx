@@ -100,7 +100,7 @@ export default function OwnersSection({ owners = [], fields = [], events = [], o
   const btn = "text-sm font-semibold px-3 py-1.5 rounded-lg disabled:opacity-50";
 
   return (
-    <section id="owners" className="bg-white rounded-2xl shadow-md p-5 mt-8 scroll-mt-16">
+    <section id="owners" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
       <div className="flex items-center justify-between mb-1 gap-4 flex-wrap">
         <h2 className="font-display font-bold text-navy flex items-center gap-2">
           <UserX size={16} /> Owner accounts ({shown.length}{shown.length !== rows.length ? ` of ${rows.length}` : ""})

@@ -3,20 +3,26 @@ export default {
   theme: {
     extend: {
       colors: {
-        // Same palette as the owner app (src/App.jsx), so this reads as
-        // the same product family rather than a bolted-on tool.
-        navy: "#002C48",
-        cream: "#F2F2ED",
-        "cream-dim": "#E7E7E1",
-        "cream-line": "#D2D2CB",
-        "ink-soft": "#686C72",
-        ink: "#4E5257",
-        accent: "#1554B8",
+        // Graphite + soft white (2026-12-15 nav overhaul). Token names kept
+        // from the old navy/cream palette so every existing class
+        // (bg-navy, text-navy, bg-cream...) picks up the new look without
+        // touching each page: "navy" is now graphite, "cream" soft white.
+        navy: "#24282D",
+        cream: "#F4F4F1",
+        "cream-dim": "#EAEAE6",
+        "cream-line": "#DCDCD6",
+        "ink-soft": "#62666E",
+        ink: "#3B4048",
+        accent: "#3F5B73",
         positive: "#0F7A52",
         negative: "#BC3327",
       },
+      // Layered "depth" shadow for every card that uses shadow-md.
+      boxShadow: {
+        md: "0 0 0 1px rgba(20,22,26,.05), 0 1px 2px rgba(20,22,26,.06), 0 10px 24px -14px rgba(20,22,26,.24)",
+      },
       fontFamily: {
-        display: ["Space Grotesk", "system-ui", "sans-serif"],
+        display: ["Inter", "system-ui", "sans-serif"],
         body: ["Inter", "system-ui", "sans-serif"],
       },
     },

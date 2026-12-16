@@ -3,8 +3,11 @@ import {
   LayoutDashboard, LogOut, RefreshCw, ShieldAlert, MapPin, Users,
   CalendarDays, Ticket, DollarSign, AlertCircle, ExternalLink, Package, Search, Wallet, Check,
   UserCircle2, Shield, Award, Bookmark, X, Pencil, Trash2, Menu,
-  ChevronUp, ChevronDown, ChevronsUpDown,
+  ChevronUp, ChevronDown, ChevronsUpDown, ImageOff,
 } from "lucide-react";
+import { collection, getDocs, query, where } from "firebase/firestore";
+import { db } from "./lib/firebase";
+import AdminLayout, { NAV_ITEMS } from "./AdminLayout.jsx";
 import { useAdminAuth } from "./hooks/useAdminAuth";
 import EmailInsightsPage from "./EmailInsightsPage.jsx";
 import FeedbackPage from "./FeedbackPage.jsx";
@@ -99,15 +102,14 @@ function NotAuthorized({ email, onSignOut }) {
 
 function StatCard({ icon: Icon, label, value, sub, tone = "navy", className = "" }) {
   const toneClasses = { navy: "text-navy", positive: "text-positive", accent: "text-accent" };
-  const badgeClasses = { navy: "bg-cream text-navy", positive: "bg-positive/10 text-positive", accent: "bg-accent/10 text-accent" };
   return (
-    <div className={`bg-white rounded-2xl shadow-md p-4 ${className}`}>
-      <div className={`w-7 h-7 rounded-full flex items-center justify-center mb-2.5 ${badgeClasses[tone]}`}>
-        <Icon size={14} />
+    <div className={`bg-white rounded-2xl shadow-md p-4 flex flex-col sm:flex-row sm:items-start gap-2.5 sm:gap-3 ${className}`}>
+      <span className="chip-light"><Icon size={17} strokeWidth={1.9} /></span>
+      <div className="min-w-0">
+        <div className="text-ink-soft text-xs font-medium">{label}</div>
+        <div className={`font-display text-xl sm:text-2xl font-bold tracking-tight tabular-nums whitespace-nowrap ${toneClasses[tone]}`}>{value}</div>
+        {sub && <div className="text-xs text-ink-soft mt-0.5">{sub}</div>}
       </div>
-      <div className="text-ink-soft text-[10px] font-semibold uppercase tracking-wide mb-0.5">{label}</div>
-      <div className={`font-display text-2xl font-bold ${toneClasses[tone]}`}>{value}</div>
-      {sub && <div className="text-xs text-ink-soft mt-1">{sub}</div>}
     </div>
   );
 }
@@ -1022,7 +1024,7 @@ function CheckInMethodsSection({ stats }) {
     </td>
   );
   return (
-    <section id="checkins" className="bg-white rounded-2xl shadow-md p-5 mt-8 scroll-mt-16">
+    <section id="checkins" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
       <div className="flex items-center justify-between mb-1 gap-4 flex-wrap">
         <h2 className="font-display font-bold text-navy flex items-center gap-2">
           <Ticket size={16} /> Check-in methods
@@ -1230,12 +1232,11 @@ const BOOKING_SORT_COLUMNS = {
   code: (b) => b.atlasCode || b.bookingRef,
 };
 
-function Dashboard({ email, onSignOut, data, loading, error, reload }) {
+// One screen of the admin at a time (2026-12-15): `view` is the hash route
+// from AdminShell -- overview, fields, organizers, owners, welcome, players,
+// bookings, checkins or revenue. The data still loads once for all of them.
+function Dashboard({ view = "overview", attention = [], data, loading, error, reload }) {
   const s = summarize(data);
-  // All the header's page-switch/external links live behind one hamburger
-  // menu now instead of a row of inline nav items -- that row kept growing
-  // every time a new admin page shipped (insights, feedback, patches...).
-  const [navMenuOpen, setNavMenuOpen] = useState(false);
   // Both lists are capped-height + searchable rather than growing the page
   // forever — Fields especially: fine today at one field, unusable as a
   // full-page scroll once Atlas is national. The sticky jump nav below
@@ -1347,141 +1348,8 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
   }
 
   return (
-    <div className="min-h-screen bg-cream">
-      <header className="bg-navy text-white px-4 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-y-2">
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <LayoutDashboard size={20} />
-            <span className="font-display font-bold">Atlas Admin</span>
-          </div>
-          {/* All page-switch links (hash-based, internal -- see AdminShell
-              below) and both sister-app links (real navigations, opened in
-              a new tab rather than taking over this dashboard's own tab,
-              same convention as every external redirect in Atlas -- see
-              atlas-stack.md) live behind one menu button instead of a
-              growing row of inline links. */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setNavMenuOpen((v) => !v)}
-              className="flex items-center gap-1.5 text-sm opacity-90 hover:opacity-100"
-              aria-expanded={navMenuOpen}
-              aria-haspopup="true"
-            >
-              <Menu size={16} /> Menu
-            </button>
-            {navMenuOpen && (
-              <>
-                {/* Click-outside-to-close overlay, same convention as this
-                    file's modals (e.g. PlayerModal/FieldModal). */}
-                {/* z-40/z-50: the page's sticky jump-nav bar (just below
-                    the header) is z-20, and with equal z-index ties break
-                    by DOM order, so a lower value here loses to that later
-                    sticky element and the menu rendered underneath it. */}
-                <div className="fixed inset-0 z-40" onClick={() => setNavMenuOpen(false)} />
-                <nav className="absolute left-0 top-full mt-2 z-50 w-56 bg-white text-navy rounded-lg shadow-xl border border-cream-line py-1 flex flex-col">
-                  <a
-                    href="https://playerapp.airsoftatlas.app"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => setNavMenuOpen(false)}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm hover:bg-cream"
-                  >
-                    Player App <ExternalLink size={12} />
-                  </a>
-                  <a
-                    href="https://ownerapp.airsoftatlas.app"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => setNavMenuOpen(false)}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm hover:bg-cream"
-                  >
-                    Owner App <ExternalLink size={12} />
-                  </a>
-                  <div className="border-t border-cream-line my-1" />
-                  <button
-                    type="button"
-                    onClick={() => { window.location.hash = "insights"; setNavMenuOpen(false); }}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm text-left hover:bg-cream"
-                  >
-                    Email &amp; signup insights
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { window.location.hash = "bookings"; setNavMenuOpen(false); }}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm text-left hover:bg-cream"
-                  >
-                    Bookings (move a ticket)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { window.location.hash = "feedback"; setNavMenuOpen(false); }}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm text-left hover:bg-cream"
-                  >
-                    Feedback
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { window.location.hash = "cards"; setNavMenuOpen(false); }}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm text-left hover:bg-cream"
-                  >
-                    Trading cards
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { window.location.hash = "photo-reports"; setNavMenuOpen(false); }}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm text-left hover:bg-cream"
-                  >
-                    Photo reports
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { window.location.hash = "skins"; setNavMenuOpen(false); }}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm text-left hover:bg-cream"
-                  >
-                    Skins
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { window.location.hash = "patches"; setNavMenuOpen(false); }}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm text-left hover:bg-cream"
-                  >
-                    Owner &amp; team patches
-                  </button>
-                </nav>
-              </>
-            )}
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm min-w-0">
-          <button onClick={reload} className="flex items-center gap-1 opacity-90 hover:opacity-100" title="Refresh">
-            <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
-          </button>
-          <span className="opacity-70 hidden sm:inline truncate max-w-[16rem]">{email}</span>
-          <button onClick={onSignOut} className="flex items-center gap-1 opacity-90 hover:opacity-100">
-            <LogOut size={14} /> Sign out
-          </button>
-        </div>
-      </header>
-
-      {/* Sticky so you can jump straight to a section from anywhere on the
-          page — the real fix for "scroll forever to reach Addresses" as
-          Fields grows, independent of section order or either list's
-          length. */}
-      {/* Mobile (2026-12-12): the links scroll sideways inside the bar
-          (overflow-x-auto + nowrap) instead of widening the whole page,
-          which broke horizontal scrolling on phones. */}
-      <nav className="sticky top-0 z-20 bg-cream/95 backdrop-blur shadow-sm px-4 sm:px-6 py-2 flex items-center gap-4 text-sm overflow-x-auto whitespace-nowrap no-scrollbar">
-        <a href="#fields" className="shrink-0 py-1 text-ink hover:text-accent">Fields</a>
-        <a href="#organizers" className="shrink-0 py-1 text-ink hover:text-accent">Organizers</a>
-        <a href="#owners" className="shrink-0 py-1 text-ink hover:text-accent">Owner accounts</a>
-        <a href="#addresses" className="shrink-0 py-1 text-ink hover:text-accent">Welcome package targets</a>
-        <a href="#players" className="shrink-0 py-1 text-ink hover:text-accent">Players</a>
-        <a href="#bookings" className="shrink-0 py-1 text-ink hover:text-accent">Bookings</a>
-        <a href="#checkins" className="shrink-0 py-1 pr-2 text-ink hover:text-accent">Check-ins</a>
-      </nav>
-
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
+    <div>
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-6">
         {error && (
           <div className="mb-6 flex items-center gap-2 bg-negative/10 text-negative border border-negative/30 rounded-lg px-4 py-3 text-sm">
             <AlertCircle size={16} /> Couldn't load data: {error.message}
@@ -1492,6 +1360,7 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
 
         {s && (
           <>
+            {view === "overview" && (<>
             <section className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
               {/* Row 1: the two headline revenue numbers, each spanning
                   half the grid so they read as a pair above the detail
@@ -1564,7 +1433,25 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
                 sub="currently favorited, not cumulative"
               />
             </section>
+            <section className="bg-white rounded-2xl shadow-md p-5 mb-8">
+              <h2 className="font-display font-bold text-navy mb-3">Needs attention</h2>
+              {attention.length === 0 ? (
+                <p className="text-sm text-ink-soft">Nothing waiting on you.</p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {attention.map(({ label, n, href, icon: Icon }) => (
+                    <a key={href} href={href} className="flex items-center gap-3 p-2.5 rounded-xl bg-cream/70 border border-cream-dim hover:bg-cream">
+                      <span className="chip-light !w-8 !h-8 !rounded-[9px]"><Icon size={15} strokeWidth={1.9} /></span>
+                      <span className="flex-1 text-sm font-medium text-ink">{label}</span>
+                      <span className="badge-dark">{n}</span>
+                    </a>
+                  ))}
+                </div>
+              )}
+            </section>
+            </>)}
 
+            {view === "revenue" && (<>
             <section className="grid md:grid-cols-2 gap-6 mb-8">
               <div className="bg-white rounded-2xl shadow-md p-5">
                 <h2 className="font-display font-bold text-navy mb-3">Owners by fee model</h2>
@@ -1584,7 +1471,9 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
                 </table>
               </div>
             </section>
+            </>)}
 
+            {view === "fields" && (<>
             <section id="fields" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
               <div className="flex items-center justify-between mb-3 gap-4 flex-wrap">
                 <h2 className="font-display font-bold text-navy">Fields ({fieldRows.length}{fieldSearch ? ` of ${s.fieldRows.length}` : ""})</h2>
@@ -1682,8 +1571,10 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
                 </table>
               </div>
             </section>
+            </>)}
 
-            <section id="organizers" className="bg-white rounded-2xl shadow-md p-5 mt-8 scroll-mt-16">
+            {view === "organizers" && (<>
+            <section id="organizers" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
               <div className="flex items-center justify-between mb-1 gap-4 flex-wrap">
                 <h2 className="font-display font-bold text-navy flex items-center gap-2">
                   <Users size={16} /> Organizers ({organizerRows.length}{organizerSearch ? ` of ${s.organizerRows.length}` : ""})
@@ -1760,10 +1651,14 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
                 </table>
               </div>
             </section>
+            </>)}
 
+            {view === "owners" && (<>
             <OwnersSection owners={data.owners} fields={data.fields} events={data.events} onChanged={reload} />
+            </>)}
 
-            <section id="addresses" className="bg-white rounded-2xl shadow-md p-5 mt-8 scroll-mt-16">
+            {view === "welcome" && (<>
+            <section id="addresses" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
               <div className="flex items-center justify-between mb-1 gap-4 flex-wrap">
                 <h2 className="font-display font-bold text-navy flex items-center gap-2">
                   <Package size={16} /> Welcome package targets ({addressRows.length}{addressSearch ? ` of ${addressCandidates.length}` : ""})
@@ -1847,8 +1742,10 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
                 </table>
               </div>
             </section>
+            </>)}
 
-            <section id="players" className="bg-white rounded-2xl shadow-md p-5 mt-8 scroll-mt-16">
+            {view === "players" && (<>
+            <section id="players" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
               <div className="flex items-center justify-between mb-1 gap-4 flex-wrap">
                 <h2 className="font-display font-bold text-navy flex items-center gap-2">
                   <Users size={16} /> Players ({playerRows.length}{playerSearch ? ` of ${s.playerRows.length}` : ""})
@@ -1906,8 +1803,10 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
                 </table>
               </div>
             </section>
+            </>)}
 
-            <section id="bookings" className="bg-white rounded-2xl shadow-md p-5 mt-8 scroll-mt-16">
+            {view === "bookings" && (<>
+            <section id="bookings" className="bg-white rounded-2xl shadow-md p-5 scroll-mt-16">
               <div className="flex items-center justify-between mb-1 gap-4 flex-wrap">
                 <h2 className="font-display font-bold text-navy flex items-center gap-2">
                   <Ticket size={16} /> Bookings ({bookingRows.length}{bookingSearch ? ` of ${s.bookingRows.length}` : ""})
@@ -1980,15 +1879,20 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
                 </table>
               </div>
             </section>
+            </>)}
 
+            {view === "checkins" && (<>
             <CheckInMethodsSection stats={s.checkInMethodStats || []} />
+            </>)}
 
+            {(view === "overview" || view === "revenue") && (<>
             <p className="text-xs text-ink-soft mt-6">
               Last loaded {data.fetchedAt.toLocaleTimeString()}. "Total Atlas Revenue" is Atlas's own cut
               (Atlas Standard's platform fee — 3.5% + $1.30, capped at $5.00), not the full amount players
               paid — most of that goes straight to field owners as "Total Payout Revenue." Figures reflect
               Firestore, not Stripe directly, so refunds aren't backed out yet.
             </p>
+            </>)}
           </>
         )}
       </main>
@@ -2066,43 +1970,77 @@ function Dashboard({ email, onSignOut, data, loading, error, reload }) {
 // repo is edited through -- no npm registry access there), so this is a
 // plain hash check instead: works on GitHub Pages with zero server
 // config, unlike a path-based route would.
+// Screens served by Dashboard (one shared useAdminData() load) vs. pages
+// that fetch their own data. Old hash names still land somewhere sensible.
+const DASHBOARD_VIEWS = ["overview", "fields", "organizers", "owners", "welcome", "players", "bookings", "checkins", "revenue"];
+const ROUTE_ALIASES = { "": "overview", addresses: "welcome" };
+function routeFromHash(hash) {
+  const key = (hash || "").replace(/^#/, "");
+  const r = ROUTE_ALIASES[key] ?? key;
+  return NAV_ITEMS.some((i) => i.key === r) ? r : "overview";
+}
+
 function AdminShell({ email, onSignOut }) {
   const { data, loading, error, reload } = useAdminData();
   const [hash, setHash] = useState(window.location.hash);
   useEffect(() => {
-    const onHashChange = () => setHash(window.location.hash);
+    const onHashChange = () => { setHash(window.location.hash); window.scrollTo(0, 0); };
     window.addEventListener("hashchange", onHashChange);
     return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
+  const route = routeFromHash(hash);
+  const title = NAV_ITEMS.find((i) => i.key === route)?.label || "Overview";
 
-  if (hash === "#patches") {
-    return <CustomPatchesPage onBack={() => { window.location.hash = ""; }} />;
-  }
-  if (hash === "#skins") {
-    return <SkinsPage onBack={() => { window.location.hash = ""; }} />;
-  }
-  if (hash === "#bookings") {
-    return <BookingsPage onBack={() => { window.location.hash = ""; }} />;
-  }
-  if (hash === "#feedback") {
-    return <FeedbackPage onBack={() => { window.location.hash = ""; }} />;
-  }
-  if (hash === "#cards") {
-    return <TradingCardsPage onBack={() => { window.location.hash = ""; }} />;
-  }
-  if (hash === "#photo-reports") {
-    return <PhotoReportsPage onBack={() => { window.location.hash = ""; }} />;
-  }
-  if (hash === "#insights") {
-    return (
-      <EmailInsightsPage
-        data={data}
-        s={summarize(data)}
-        onBack={() => { window.location.hash = ""; }}
-      />
+  // Photo reports waiting on a decision (same statuses as the page's
+  // Hidden + Reported tabs), for the nav badge and Needs attention.
+  // Re-counted on every screen change so it clears after you act on one.
+  const [photoReportCount, setPhotoReportCount] = useState(0);
+  useEffect(() => {
+    getDocs(query(collection(db, "photoReportCases"), where("status", "in", ["open", "hidden", "hiding"])))
+      .then((snap) => setPhotoReportCount(snap.size))
+      .catch((e) => console.error("photoReportCases count failed:", e));
+  }, [route]);
+
+  const s = data ? summarize(data) : null;
+  const fieldsPending = s?.fieldsPending || 0;
+  const badges = { fields: fieldsPending, photoReports: photoReportCount };
+  const attention = [
+    { label: "Field claims to approve", n: fieldsPending, href: "#fields", icon: MapPin },
+    { label: "Photo reports to review", n: photoReportCount, href: "#photo-reports", icon: ImageOff },
+  ].filter((a) => a.n > 0);
+
+  let content;
+  if (DASHBOARD_VIEWS.includes(route)) {
+    content = (
+      <>
+        <Dashboard view={route} attention={attention} data={data} loading={loading} error={error} reload={reload} />
+        {/* Bookings = the full list (above) + the move-a-ticket tool. */}
+        {route === "bookings" && <BookingsPage />}
+      </>
     );
-  }
-  return <Dashboard email={email} onSignOut={onSignOut} data={data} loading={loading} error={error} reload={reload} />;
+  } else if (route === "cards") content = <TradingCardsPage />;
+  else if (route === "photo-reports") content = <PhotoReportsPage />;
+  else if (route === "patches") content = <CustomPatchesPage />;
+  else if (route === "feedback") content = <FeedbackPage />;
+  else if (route === "skins") content = <SkinsPage />;
+  else if (route === "insights") content = data ? <EmailInsightsPage data={data} s={s} /> : <p className="px-6 py-6 text-sm text-ink-soft">Loading…</p>;
+
+  // The top bar's Refresh reloads the shared dashboard data; pages with
+  // their own data keep their own Refresh button instead.
+  const sharedData = DASHBOARD_VIEWS.includes(route) || route === "insights";
+  return (
+    <AdminLayout
+      route={route}
+      title={title}
+      badges={badges}
+      email={email}
+      onSignOut={onSignOut}
+      onRefresh={sharedData ? reload : undefined}
+      refreshing={loading}
+    >
+      {content}
+    </AdminLayout>
+  );
 }
 
 export default function App() {

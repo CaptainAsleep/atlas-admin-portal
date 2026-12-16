@@ -84,20 +84,16 @@ export default function SkinsPage({ onBack }) {
   const sum = purchases ? summarizeSkinPurchases(purchases) : null;
 
   return (
-    <div className="min-h-screen bg-cream font-body">
-      <header className="bg-navy text-white">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
-          <button onClick={onBack} className="flex items-center gap-1 opacity-90 hover:opacity-100 text-sm">
-            <ChevronLeft size={16} /> Dashboard
-          </button>
-          <h1 className="font-display font-bold text-lg">Skins</h1>
-          <button onClick={load} className="flex items-center gap-1 opacity-90 hover:opacity-100 text-sm" title="Refresh">
+    <div className="font-body">
+      {/* Title and navigation live in the app shell (AdminLayout) now;
+          this page keeps only its own Refresh. */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 flex justify-end">
+        <button onClick={load} className="btn-depth" title="Refresh">
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
           </button>
-        </div>
-      </header>
+      </div>
 
-      <main className="max-w-6xl mx-auto px-6 py-8">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-5">
         <p className="text-sm text-ink mb-6 max-w-3xl">
           Gross skin revenue from Atlas's own records. Stripe fees are estimates (2.9% + 30¢ for an Appearance-screen purchase,
           2.9% for a booking add-on, whose 30¢ the booking already paid) — exact fees are in Stripe.

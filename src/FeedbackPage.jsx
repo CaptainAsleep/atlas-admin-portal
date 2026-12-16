@@ -38,20 +38,16 @@ export default function FeedbackPage({ onBack }) {
   const shown = (events || []).filter((e) => fieldFilter === "all" || e.fieldName === fieldFilter);
 
   return (
-    <div className="min-h-screen bg-cream font-body">
-      <header className="bg-navy text-white">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
-          <button onClick={onBack} className="flex items-center gap-1 opacity-90 hover:opacity-100 text-sm">
-            <ChevronLeft size={16} /> Dashboard
-          </button>
-          <h1 className="font-display font-bold text-lg">Event feedback</h1>
-          <button onClick={load} className="flex items-center gap-1 opacity-90 hover:opacity-100 text-sm" title="Refresh">
+    <div className="font-body">
+      {/* Title and navigation live in the app shell (AdminLayout) now;
+          this page keeps only its own Refresh. */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 flex justify-end">
+        <button onClick={load} className="btn-depth" title="Refresh">
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
           </button>
-        </div>
-      </header>
+      </div>
 
-      <main className="max-w-6xl mx-auto px-6 py-8">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-5">
         <p className="text-sm text-ink mb-6 max-w-3xl">
           Requests go out automatically at 6pm Detroit time the day after an event ends, to every checked-in booking plus the host owner.
           Any 1–2 star answer also emails you right away. Owners see their field ratings and field comments in the owner app (Settings → Feedback), without names.

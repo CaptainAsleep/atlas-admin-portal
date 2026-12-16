@@ -39,20 +39,16 @@ export default function CustomPatchesPage({ onBack }) {
   const ruleText = (rules) => (!rules || rules.length === 0 ? "Manual only" : rules.map((r) => `${r.type} ×${r.count}${r.eventType ? ` (${r.eventType})` : ""}${r.keywords ? ` [${r.keywords.join(", ")}]` : ""}${r.start ? ` ${r.start}→${r.end}` : ""}`).join("  OR  "));
 
   return (
-    <div className="min-h-screen bg-cream font-body">
-      <header className="bg-navy text-white">
-        <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
-          <button onClick={onBack} className="flex items-center gap-1 opacity-90 hover:opacity-100 text-sm">
-            <ChevronLeft size={16} /> Dashboard
-          </button>
-          <h1 className="font-display font-bold text-lg">Owner &amp; team patches</h1>
-          <button onClick={load} className="flex items-center gap-1 opacity-90 hover:opacity-100 text-sm" title="Refresh">
+    <div className="font-body">
+      {/* Title and navigation live in the app shell (AdminLayout) now;
+          this page keeps only its own Refresh. */}
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-5 flex justify-end">
+        <button onClick={load} className="btn-depth" title="Refresh">
             <RefreshCw size={14} className={loading ? "animate-spin" : ""} /> Refresh
           </button>
-        </div>
-      </header>
+      </div>
 
-      <main className="max-w-6xl mx-auto px-6 py-8 flex flex-col gap-8">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col gap-8">
         {error && <p className="text-negative text-sm">{error}</p>}
 
         <section className="bg-white rounded-2xl shadow-md p-5">
