@@ -16,6 +16,13 @@ export async function setOrganizerVerified(uid, verified) {
   return r.data;
 }
 
+// Organizer handles cancellations itself (2026-12-18, RealSim): Cancel event
+// issues no vouchers. Server-side only (adminSetNoCancelVouchers).
+export async function setNoCancelVouchers(uid, on) {
+  const r = await httpsCallable(functions, "adminSetNoCancelVouchers")({ uid, on });
+  return r.data;
+}
+
 // The admin portal's one write path — everything else here is read-only
 // by design (see atlas-status.md). Firestore rules already let the admin
 // uid write fields/{fieldId}/private/{docId} (isAdmin() gets read AND
@@ -678,6 +685,7 @@ export function summarize(data) {
         testAccount: o.testAccount === true,
         organizerVerified: o.organizerVerified === true,
         organizerVerifiedAt: o.organizerVerifiedAt || null,
+        noCancelVouchers: o.noCancelVouchers === true,
         isFieldOwnerToo: o.accountRoles?.fieldOwner === true,
         payoutsEnabled: o.payoutsEnabled === true,
         chargesEnabled: o.chargesEnabled === true,

@@ -20,7 +20,7 @@ import BookingsPage from "./BookingsPage.jsx";
 import EventsPage from "./EventsPage.jsx";
 import YearInReviewPage from "./YearInReviewPage.jsx";
 import OwnersSection from "./OwnersSection.jsx";
-import { useAdminData, summarize, FEE_MODEL_LABELS, setWelcomePackageSent, approveFieldClaim, rejectFieldClaim, getFieldNotes, addFieldNote, updateFieldInfo, grantPatchToPlayer, removePatchFromPlayer, updateOwnerFeeModel, setOrganizerVerified } from "./hooks/useAdminData";
+import { useAdminData, summarize, FEE_MODEL_LABELS, setWelcomePackageSent, approveFieldClaim, rejectFieldClaim, getFieldNotes, addFieldNote, updateFieldInfo, grantPatchToPlayer, removePatchFromPlayer, updateOwnerFeeModel, setOrganizerVerified, setNoCancelVouchers } from "./hooks/useAdminData";
 
 function money(cents) {
   return (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
@@ -823,6 +823,21 @@ function OrganizerModal({ organizer: o, onClose, onVerifiedChange }) {
   const [confirmVerify, setConfirmVerify] = useState(false);
   const [verifyBusy, setVerifyBusy] = useState(false);
   const [verifyError, setVerifyError] = useState("");
+  const [cancelBusy, setCancelBusy] = useState(false);
+  const [cancelError, setCancelError] = useState("");
+  const changeNoCancelVouchers = async (next) => {
+    setCancelBusy(true);
+    setCancelError("");
+    try {
+      const r = await setNoCancelVouchers(o.id, next);
+      onVerifiedChange?.(o.id, { noCancelVouchers: r.on });
+    } catch (err) {
+      console.error("setNoCancelVouchers failed:", err);
+      setCancelError(err?.message || "Couldn't change this.");
+    } finally {
+      setCancelBusy(false);
+    }
+  };
   const verifiedAt = o.organizerVerifiedAt?.toDate ? o.organizerVerifiedAt.toDate() : o.organizerVerifiedAt ? new Date(o.organizerVerifiedAt) : null;
   const changeVerified = async (next) => {
     setVerifyBusy(true);
@@ -903,6 +918,28 @@ function OrganizerModal({ organizer: o, onClose, onVerifiedChange }) {
               )}
             </div>
             {verifyError && <p className="text-xs text-negative mt-2">{verifyError}</p>}
+          </div>
+
+          <div className="rounded-xl border border-cream-line bg-cream/40 p-4">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div>
+                <div className="text-sm font-semibold text-navy">{o.noCancelVouchers ? "Cancellations: organizer handles refunds" : "Cancellations: Atlas vouchers"}</div>
+                <div className="text-xs text-ink-soft mt-0.5">
+                  {o.noCancelVouchers
+                    ? "Canceling an event issues no vouchers. Players are told the organizer will contact them about their ticket."
+                    : "Canceling an event gives every paid player a voucher for this organizer's future events."}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => changeNoCancelVouchers(!o.noCancelVouchers)}
+                disabled={cancelBusy}
+                className="text-sm font-semibold px-3 py-1.5 rounded-lg border border-cream-line text-navy hover:bg-cream disabled:opacity-50"
+              >
+                {cancelBusy ? "Saving…" : o.noCancelVouchers ? "Turn vouchers back on" : "Organizer handles refunds"}
+              </button>
+            </div>
+            {cancelError && <p className="text-xs text-negative mt-2">{cancelError}</p>}
           </div>
           <div className="grid grid-cols-2 gap-x-4 gap-y-3">
             <InfoRow label="Account name" value={o.name || "—"} />
@@ -2126,7 +2163,7 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
           key={selectedOrganizer.id}
           organizer={selectedOrganizer.id in verifiedOverrides ? { ...selectedOrganizer, ...verifiedOverrides[selectedOrganizer.id] } : selectedOrganizer}
           onClose={() => setSelectedOrganizer(null)}
-          onVerifiedChange={(uid, v) => setVerifiedOverrides((m) => ({ ...m, [uid]: v }))}
+          onVerifiedChange={(uid, v) => setVerifiedOverrides((m) => ({ ...m, [uid]: { ...m[uid], ...v } }))}
         />
       )}
     </div>
