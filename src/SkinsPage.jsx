@@ -20,6 +20,11 @@ const SKIN_NAMES = {
   m81: "M81 Woodland",
   gunmetal: "Gun Metal",
   neon: "Neon",
+  "black-ice": "Black Ice",
+  "midnight-camo": "Midnight Camo",
+  "forest-bronze": "Forest & Bronze",
+  "tokyo-night": "Tokyo Night",
+  ucp: "Universal Camo Pattern",
 };
 const VIA = ["single", "bundle", "addon"];
 const VIA_LABEL = { single: "Single", bundle: "Bundle", addon: "Booking add-on" };
