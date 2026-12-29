@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { ChevronLeft, RefreshCw } from "lucide-react";
+import { ChevronRight, RefreshCw, Search, UserCircle2, X } from "lucide-react";
 import { collection, collectionGroup, getDocs } from "firebase/firestore";
 import { db } from "./lib/firebase";
 
@@ -71,25 +71,191 @@ export function summarizeSkinPurchases(purchases) {
 //     query. Covers purchases, gifts and event perks alike. Needs the
 //     {path=**}/skins admin-read rule in atlas-players-app's firestore.rules;
 //     until that's deployed this column shows a dash.
+//
+// Each user here is { uid, appearance }; each skin doc is { id, uid, via,
+// acquiredAt }. Besides the counts, usingList/ownerList keep who's behind
+// each number, for the per-skin player list (click a skin).
 export function summarizeSkinUsage(users, skinDocs) {
   const using = {};
+  const usingList = {};
   let noSavedLook = 0;
   for (const u of users) {
     let look = typeof u.appearance === "string" && u.appearance ? u.appearance : null;
+    const saved = !!look;
     if (!look) { noSavedLook += 1; look = "light"; }
     using[look] = (using[look] || 0) + 1;
+    (usingList[look] = usingList[look] || []).push({ uid: u.uid, noSavedLook: !saved });
   }
   let owners = null;
+  let ownerList = null;
   if (skinDocs) {
-    const sets = {};
+    const byId = {};
     for (const d of skinDocs) {
       if (!d.uid) continue;
-      (sets[d.id] = sets[d.id] || new Set()).add(d.uid);
+      const m = (byId[d.id] = byId[d.id] || new Map());
+      if (!m.has(d.uid)) m.set(d.uid, { uid: d.uid, via: d.via || null, acquiredAt: d.acquiredAt || null });
     }
-    owners = Object.fromEntries(Object.entries(sets).map(([id, s]) => [id, s.size]));
+    owners = Object.fromEntries(Object.entries(byId).map(([id, m]) => [id, m.size]));
+    ownerList = Object.fromEntries(Object.entries(byId).map(([id, m]) => [id, [...m.values()]]));
   }
   const ids = [...new Set([...Object.keys(SKIN_NAMES), ...Object.keys(using), ...Object.keys(owners || {})])];
-  return { using, owners, noSavedLook, players: users.length, ids };
+  return { using, owners, usingList, ownerList, noSavedLook, players: users.length, ids };
+}
+
+// How a player got a skin, from the ownership doc's `via` (functions/skins.js
+// and scripts/grant-skin.mjs in atlas-players-app).
+const GOT_IT_VIA = { single: "Bought", bundle: "Bought (bundle)", addon: "Booking add-on", event: "Event perk", gift: "Gift" };
+
+// The open skin lives in the hash (#skins?skin=m81), so Back from a
+// player's account lands on the same list again.
+function skinFromHash() {
+  const q = (window.location.hash.split("?")[1] || "");
+  return new URLSearchParams(q).get("skin");
+}
+// Opening adds a history entry (so Back closes it); closing replaces it.
+function setSkinHash(id) {
+  const next = id ? `#skins?skin=${encodeURIComponent(id)}` : "#skins";
+  if (window.location.hash === next) return;
+  if (id) window.history.pushState(null, "", next);
+  else window.history.replaceState(null, "", next);
+}
+
+function PlayerLine({ uid, profiles, emails, tags }) {
+  const p = profiles?.[uid];
+  const name = p?.callsign || emails?.[uid] || "Player";
+  return (
+    <li className="flex items-center gap-3 py-2 border-t border-cream-dim first:border-t-0">
+      {p?.avatarUrl ? (
+        <img src={p.avatarUrl} alt="" className="w-7 h-7 rounded-full object-cover flex-shrink-0" />
+      ) : (
+        <UserCircle2 size={26} className="text-ink-soft flex-shrink-0" />
+      )}
+      <div className="min-w-0 flex-1">
+        {p ? (
+          <a href={`#players?player=${encodeURIComponent(uid)}`} className="font-medium text-navy hover:text-accent truncate block" title="Open this player's account">
+            {name}
+          </a>
+        ) : (
+          <span className="font-medium text-navy truncate block" title="No public profile, so no account page to open">{name}</span>
+        )}
+        <div className="text-[11px] text-ink-soft truncate">
+          {[p?.teamName, emails?.[uid]].filter(Boolean).join(" · ") || "—"}
+        </div>
+      </div>
+      {tags.length > 0 && (
+        <div className="flex flex-wrap justify-end gap-1 flex-shrink-0 max-w-[45%]">
+          {tags.map((t) => (
+            <span key={t.text} className={`text-[10px] font-medium px-2 py-0.5 rounded-full border ${t.warn ? "text-negative border-negative/30 bg-negative/5" : "text-ink-soft border-cream-line bg-cream"}`}>
+              {t.text}
+            </span>
+          ))}
+        </div>
+      )}
+    </li>
+  );
+}
+
+// Click a skin in the Skin usage table to open this: who has it on now and
+// who owns it. Light and Dark belong to every account, so their Own it tab
+// is a note rather than a list of every player.
+function SkinPlayersModal({ skinId, usage, profiles, emails, onClose }) {
+  const free = FREE_LOOKS.includes(skinId);
+  const usingRows = usage.usingList[skinId] || [];
+  const ownerRows = usage.ownerList ? usage.ownerList[skinId] || [] : null;
+  const [tab, setTab] = useState("using");
+  const [search, setSearch] = useState("");
+  const usingSet = new Set(usingRows.map((r) => r.uid));
+  const ownerSet = ownerRows ? new Set(ownerRows.map((r) => r.uid)) : null;
+  const nameOf = (uid) => (profiles?.[uid]?.callsign || emails?.[uid] || "Player");
+  const matches = (uid) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    const p = profiles?.[uid];
+    return `${p?.callsign || ""} ${p?.teamName || ""} ${emails?.[uid] || ""}`.toLowerCase().includes(q);
+  };
+  const byName = (a, b) => nameOf(a.uid).localeCompare(nameOf(b.uid), undefined, { sensitivity: "base" });
+  const date = (v) => (v?.toDate ? v.toDate() : v ? new Date(v) : null);
+
+  const rows = tab === "using" ? usingRows : ownerRows || [];
+  const shown = rows.filter((r) => matches(r.uid)).sort(byName);
+
+  const tagsFor = (r) => {
+    const t = [];
+    if (tab === "using") {
+      if (r.noSavedLook) t.push({ text: "No look saved" });
+      // Wearing a paid skin with no ownership doc shouldn't happen; flag it.
+      if (!free && ownerSet && !ownerSet.has(r.uid)) t.push({ text: "Doesn't own it", warn: true });
+    } else {
+      const via = GOT_IT_VIA[r.via] || (r.via ? r.via : null);
+      const d = date(r.acquiredAt);
+      if (via || d) t.push({ text: [via, d ? d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null].filter(Boolean).join(" · ") });
+      if (usingSet.has(r.uid)) t.push({ text: "Using now" });
+    }
+    return t;
+  };
+
+  const TabBtn = ({ k, label, n }) => (
+    <button
+      onClick={() => setTab(k)}
+      className={`px-3 py-1.5 rounded-full text-sm font-medium border transition-colors ${tab === k ? "bg-navy text-white border-navy" : "bg-cream text-ink-soft border-cream-line hover:text-navy"}`}
+    >
+      {label} <span className={tab === k ? "text-white/80" : "text-ink-soft"}>({n})</span>
+    </button>
+  );
+
+  return (
+    <div className="fixed inset-0 z-30 bg-navy/60 flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white rounded-2xl shadow-xl w-full max-w-xl max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+        <div className="border-b border-cream-line px-6 py-4 flex items-center justify-between">
+          <div>
+            <h2 className="font-display font-bold text-navy text-lg">{SKIN_NAMES[skinId] || skinId}</h2>
+            {SKIN_NOTE[skinId] && <div className="text-xs text-ink-soft">{SKIN_NOTE[skinId]}</div>}
+          </div>
+          <button onClick={onClose} className="text-ink-soft hover:text-navy" title="Close">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="px-6 pt-4 flex flex-wrap items-center gap-2">
+          <TabBtn k="using" label="Using now" n={usingRows.length} />
+          <TabBtn k="owners" label="Own it" n={free ? "everyone" : ownerRows ? ownerRows.length : "—"} />
+        </div>
+        {!(tab === "owners" && (free || !ownerRows)) && (
+          <div className="px-6 pt-3">
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search callsign, team, or email…"
+                className="w-full pl-8 pr-3 py-2 text-sm rounded-xl border border-cream-line bg-cream focus:outline-none focus:border-accent"
+              />
+            </div>
+          </div>
+        )}
+        <div className="px-6 py-3 overflow-y-auto">
+          {tab === "using" && skinId === "light" && usage.noSavedLook > 0 && (
+            <p className="text-xs text-ink-soft mb-2">Includes {usage.noSavedLook} account{usage.noSavedLook === 1 ? "" : "s"} that never saved a look, which show Light.</p>
+          )}
+          {tab === "owners" && free ? (
+            <p className="text-sm text-ink-soft py-4">{SKIN_NAMES[skinId]} is free, so every account has it. Using now shows who has it on.</p>
+          ) : tab === "owners" && !ownerRows ? (
+            <p className="text-sm text-negative py-4">Couldn't read skin ownership. The player app's Firestore rules need the skins admin-read rule deployed.</p>
+          ) : shown.length === 0 ? (
+            <p className="text-sm text-ink-soft py-4">{search ? "No players match." : tab === "using" ? "Nobody has this on right now." : "Nobody owns this yet."}</p>
+          ) : (
+            <ul>
+              {shown.map((r) => (
+                <PlayerLine key={r.uid} uid={r.uid} profiles={profiles} emails={emails} tags={tagsFor(r)} />
+              ))}
+            </ul>
+          )}
+        </div>
+        <div className="px-6 py-3 border-t border-cream-line text-[11px] text-ink-soft">
+          Click a callsign to open that player's account.
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function Stat({ label, value, sub }) {
@@ -106,6 +272,11 @@ export default function SkinsPage({ onBack }) {
   const [purchases, setPurchases] = useState(null);
   const [alerts, setAlerts] = useState(null);
   const [usage, setUsage] = useState(null);
+  // uid -> { callsign, avatarUrl, teamName } (publicProfiles) and uid -> email
+  // (users), to show who's behind each skin.
+  const [profiles, setProfiles] = useState(null);
+  const [emails, setEmails] = useState({});
+  const [openSkin, setOpenSkin] = useState(skinFromHash);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -123,18 +294,41 @@ export default function SkinsPage({ onBack }) {
         console.error("skins collectionGroup load failed:", err);
         return null;
       }),
+      // Callsign, avatar and team for the per-skin player list (public-read).
+      // Best-effort: without it the list falls back to email.
+      getDocs(collection(db, "publicProfiles")).catch((err) => {
+        console.error("publicProfiles load failed:", err);
+        return null;
+      }),
     ])
-      .then(([p, u, s]) => {
+      .then(([p, u, s, pp]) => {
         setPurchases(p.docs.map((d) => ({ id: d.id, ...d.data() })));
-        const users = u.docs.map((d) => d.data());
+        const users = u.docs.map((d) => ({ uid: d.id, ...d.data() }));
         setAlerts(users.filter((x) => x.skinDropAlerts === true).length);
-        const skinDocs = s ? s.docs.map((d) => ({ id: d.id, uid: d.ref.parent.parent?.id })) : null;
-        setUsage(summarizeSkinUsage(users, skinDocs));
+        setEmails(Object.fromEntries(users.map((x) => [x.uid, x.email || null])));
+        setProfiles(pp ? Object.fromEntries(pp.docs.map((d) => {
+          const x = d.data();
+          return [d.id, { callsign: x.callsign || "Player", avatarUrl: x.avatarUrl || null, teamName: x.teamName || null }];
+        })) : null);
+        const skinDocs = s ? s.docs.map((d) => {
+          const x = d.data();
+          return { id: d.id, uid: d.ref.parent.parent?.id, via: x.via || null, acquiredAt: x.acquiredAt || null };
+        }) : null;
+        setUsage(summarizeSkinUsage(users.map((x) => ({ uid: x.uid, appearance: x.appearance })), skinDocs));
       })
       .catch((err) => { console.error("SkinsPage load failed:", err); setError("Couldn't load skin data."); })
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
+  // Back/forward between #skins and #skins?skin=… opens/closes the list.
+  useEffect(() => {
+    const onHash = () => setOpenSkin(skinFromHash());
+    window.addEventListener("hashchange", onHash);
+    window.addEventListener("popstate", onHash);
+    return () => { window.removeEventListener("hashchange", onHash); window.removeEventListener("popstate", onHash); };
+  }, []);
+  const openList = (id) => { setSkinHash(id); setOpenSkin(id); };
+  const closeList = () => { setSkinHash(null); setOpenSkin(null); };
 
   const sum = purchases ? summarizeSkinPurchases(purchases) : null;
 
@@ -229,6 +423,7 @@ export default function SkinsPage({ onBack }) {
                   <span className="font-medium text-ink">Using now</span> is the look each player has on, out of {usage.players} account{usage.players === 1 ? "" : "s"}.
                   {usage.noSavedLook > 0 && ` Light includes ${usage.noSavedLook} account${usage.noSavedLook === 1 ? "" : "s"} with no saved look, which show Light.`}
                   {" "}<span className="font-medium text-ink">Own it</span> counts players who have the skin, however they got it (bought, gifted or a ticket perk). Light and Dark are free for everyone.
+                  {" "}Click a skin to see the players.
                 </p>
                 {!usage.owners && (
                   <p className="text-xs text-negative mb-3">Couldn't read skin ownership. The player app's Firestore rules need the skins admin-read rule deployed.</p>
@@ -243,9 +438,17 @@ export default function SkinsPage({ onBack }) {
                   </thead>
                   <tbody>
                     {usage.ids.map((id) => (
-                      <tr key={id} className="border-t border-cream-dim">
+                      <tr
+                        key={id}
+                        onClick={() => openList(id)}
+                        className="border-t border-cream-dim cursor-pointer hover:bg-cream"
+                        title="See who's using and who owns this skin"
+                      >
                         <td className="py-2 pr-3 text-navy">
-                          {SKIN_NAMES[id] || id}
+                          <button onClick={(e) => { e.stopPropagation(); openList(id); }} className="inline-flex items-center gap-1 font-medium text-navy hover:text-accent text-left">
+                            {SKIN_NAMES[id] || id}
+                            <ChevronRight size={14} className="text-ink-soft" />
+                          </button>
                           {SKIN_NOTE[id] && <span className="ml-2 text-xs text-ink-soft">{SKIN_NOTE[id]}</span>}
                         </td>
                         <td className="py-2 pr-3 text-right font-medium">{usage.using[id] || 0}</td>
@@ -261,6 +464,9 @@ export default function SkinsPage({ onBack }) {
           </>
         )}
       </main>
+      {usage && openSkin && (
+        <SkinPlayersModal key={openSkin} skinId={openSkin} usage={usage} profiles={profiles} emails={emails} onClose={closeList} />
+      )}
     </div>
   );
 }

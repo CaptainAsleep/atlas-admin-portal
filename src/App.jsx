@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   LayoutDashboard, LogOut, RefreshCw, ShieldAlert, MapPin, Users,
   CalendarDays, Ticket, DollarSign, AlertCircle, ExternalLink, Package, Search, Wallet, Check,
@@ -1342,6 +1342,25 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
   const [selectedField, setSelectedField] = useState(null);
   const [playerSearch, setPlayerSearch] = useState("");
   const [selectedPlayer, setSelectedPlayer] = useState(null);
+  // Deep link (2026-12-29): #players?player=<uid> opens that player's
+  // account, e.g. from a skin's player list on the Skins page. Opened once
+  // per link (the ref), so a reload or a patch grant doesn't reopen or
+  // reset it; closing drops the uid from the hash.
+  const openedFromHash = useRef(null);
+  useEffect(() => {
+    if (view !== "players" || !data) return;
+    const uid = new URLSearchParams(window.location.hash.split("?")[1] || "").get("player");
+    if (!uid || openedFromHash.current === uid) return;
+    const p = (summarize(data)?.playerRows || []).find((r) => r.uid === uid);
+    if (p) { openedFromHash.current = uid; setSelectedPlayer(p); }
+  }, [view, data]);
+  const closePlayer = () => {
+    setSelectedPlayer(null);
+    if (openedFromHash.current) {
+      openedFromHash.current = null;
+      window.history.replaceState(null, "", "#players");
+    }
+  };
   const fieldRows = (s?.fieldRows || []).filter((f) =>
     `${f.name} ${f.ownerName} ${f.status}`.toLowerCase().includes(fieldSearch.toLowerCase())
   );
@@ -2120,7 +2139,7 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
           key={selectedPlayer.uid}
           player={selectedPlayer}
           achievementCatalog={data.achievementCatalog || []}
-          onClose={() => setSelectedPlayer(null)}
+          onClose={closePlayer}
           onGranted={(patch, result) => {
             if (result.alreadyOwned) return;
             setSelectedPlayer((prev) =>
@@ -2182,8 +2201,10 @@ function Dashboard({ view = "overview", attention = [], data, loading, error, re
 // that fetch their own data. Old hash names still land somewhere sensible.
 const DASHBOARD_VIEWS = ["overview", "fields", "organizers", "owners", "welcome", "players", "bookings", "checkins", "revenue"];
 const ROUTE_ALIASES = { "": "overview", addresses: "welcome" };
+// A route can carry options after "?" (#players?player=<uid>,
+// #skins?skin=<id>); only the part before it picks the screen.
 function routeFromHash(hash) {
-  const key = (hash || "").replace(/^#/, "");
+  const key = (hash || "").replace(/^#/, "").split("?")[0];
   const r = ROUTE_ALIASES[key] ?? key;
   return NAV_ITEMS.some((i) => i.key === r) ? r : "overview";
 }
