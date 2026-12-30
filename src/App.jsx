@@ -15,6 +15,7 @@ import FeedbackPage from "./FeedbackPage.jsx";
 import PhotoReportsPage from "./PhotoReportsPage.jsx";
 import TradingCardsPage from "./TradingCardsPage.jsx";
 import SkinsPage from "./SkinsPage.jsx";
+import MiniGamesPage from "./MiniGamesPage.jsx";
 import CustomPatchesPage from "./CustomPatchesPage.jsx";
 import BookingsPage from "./BookingsPage.jsx";
 import EventsPage from "./EventsPage.jsx";
@@ -2254,6 +2255,7 @@ function AdminShell({ email, onSignOut }) {
   else if (route === "year-review") content = <YearInReviewPage />;
   else if (route === "feedback") content = <FeedbackPage />;
   else if (route === "skins") content = <SkinsPage />;
+  else if (route === "mini-games") content = <MiniGamesPage />;
   else if (route === "insights") content = data ? <EmailInsightsPage data={data} s={s} /> : <p className="px-6 py-6 text-sm text-ink-soft">Loading…</p>;
 
   // The top bar's Refresh reloads the shared dashboard data; pages with

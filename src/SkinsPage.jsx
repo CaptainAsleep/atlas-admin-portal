@@ -16,7 +16,7 @@ import { db } from "./lib/firebase";
 // Display names; keep in sync with functions/skins.js in atlas-players-app.
 // Light and Dark are the free looks every player has.
 const FREE_LOOKS = ["light", "dark"];
-const SKIN_NAMES = {
+export const SKIN_NAMES = {
   light: "Light",
   dark: "Dark",
   ridgeline: "Ridgeline",

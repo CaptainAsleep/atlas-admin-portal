@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   LayoutDashboard, MapPin, Flag, Briefcase, Package, Users, Layers, ImageOff, Shield,
   Ticket, QrCode, Star, CalendarDays, DollarSign, Palette, BarChart3, Sparkles, MoreHorizontal, ExternalLink,
-  LogOut, RefreshCw, X,
+  LogOut, RefreshCw, X, Gamepad2,
 } from "lucide-react";
 
 // App shell (2026-12-15): graphite left rail on desktop, bottom tab bar +
@@ -27,6 +27,7 @@ export const NAV_GROUPS = [
       { key: "cards", label: "Trading cards", icon: Layers },
       { key: "photo-reports", label: "Photo reports", icon: ImageOff, badge: "photoReports" },
       { key: "patches", label: "Patches", icon: Shield },
+      { key: "mini-games", label: "Mini Games", icon: Gamepad2 },
     ],
   },
   {
