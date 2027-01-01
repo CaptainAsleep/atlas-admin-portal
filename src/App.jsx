@@ -526,6 +526,11 @@ function FieldModal({ field: f, onClose, onSaved }) {
 // handed out again from here (Michael, 2026-12-16): First Booking is
 // Reaper's, 100th Player is Maziko's. Removing them stays possible.
 const LOCKED_PATCHES = { "first-booking": "Reaper", "100th-player": "Maziko" };
+// Patches retired from hand-granting (Michael, 2026-12-29): Early Adopter is
+// only for Atlas's first calendar year (2026), so from Jan 1, 2027 it can't
+// be granted here. Players who already have it keep it, and removing it
+// stays possible. firestore.rules blocks an admin grant after the cutoff too.
+const RETIRED_PATCHES = { "early-adopter": "First calendar year only (2026)" };
 
 function PlayerModal({ player: p, achievementCatalog, onClose, onGranted, onRemoved }) {
   const [grantingId, setGrantingId] = useState(null);
@@ -563,7 +568,7 @@ function PlayerModal({ player: p, achievementCatalog, onClose, onGranted, onRemo
   const ownedIds = new Set(p.patches.map((patch) => patch.id));
 
   async function handleGrant(patch) {
-    if (LOCKED_PATCHES[patch.id]) return;
+    if (LOCKED_PATCHES[patch.id] || RETIRED_PATCHES[patch.id]) return;
     setGrantingId(patch.id);
     setGrantError("");
     try {
@@ -679,6 +684,7 @@ function PlayerModal({ player: p, achievementCatalog, onClose, onGranted, onRemo
               {achievementCatalog.map((patch) => {
                 const owned = ownedIds.has(patch.id);
                 const lockedTo = LOCKED_PATCHES[patch.id];
+                const retired = RETIRED_PATCHES[patch.id];
                 return (
                   <div
                     key={patch.id}
@@ -689,15 +695,15 @@ function PlayerModal({ player: p, achievementCatalog, onClose, onGranted, onRemo
                     </span>
                     <button
                       onClick={() => handleGrant(patch)}
-                      disabled={owned || !!lockedTo || grantingId === patch.id}
-                      title={lockedTo && !owned ? `1-of-1, belongs to ${lockedTo}` : undefined}
+                      disabled={owned || !!lockedTo || !!retired || grantingId === patch.id}
+                      title={lockedTo && !owned ? `1-of-1, belongs to ${lockedTo}` : retired && !owned ? retired : undefined}
                       className={`flex-shrink-0 text-xs font-medium px-2.5 py-1 rounded-full border transition-colors disabled:opacity-50 ${
                         owned
                           ? "bg-positive/10 text-positive border-positive/30"
                           : "bg-cream text-ink-soft border-cream-line hover:border-accent hover:text-accent"
                       }`}
                     >
-                      {owned ? "Owned" : lockedTo ? "1-of-1" : grantingId === patch.id ? "Granting…" : "Grant"}
+                      {owned ? "Owned" : lockedTo ? "1-of-1" : retired ? "Retired" : grantingId === patch.id ? "Granting…" : "Grant"}
                     </button>
                   </div>
                 );

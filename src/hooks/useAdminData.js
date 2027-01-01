@@ -138,6 +138,8 @@ export async function addFieldNote(fieldId, text) {
 export async function grantPatchToPlayer(uid, patch) {
   // First Booking (Reaper) and 100th Player (Maziko) are 1-of-1s: never re-grant.
   if (patch.id === "first-booking" || patch.id === "100th-player") throw new Error("This 1-of-1 patch can't be granted.");
+  // Early Adopter is only for Atlas's first calendar year (Michael, 2026-12-29).
+  if (patch.id === "early-adopter") throw new Error("Early Adopter can't be granted by hand anymore.");
   const ref = doc(db, "users", uid, "patches", patch.id);
   const existing = await getDoc(ref);
   if (existing.exists()) return { alreadyOwned: true };
